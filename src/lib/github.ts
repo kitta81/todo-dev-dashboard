@@ -1,0 +1,105 @@
+import type {
+  DashboardData,
+  GithubPull,
+  GithubRelease,
+  GithubRepo,
+  GithubWorkflowRun,
+} from '../domain/types';
+
+const API_BASE = 'https://api.github.com';
+const REPO = 'kitta81/todo-app';
+export const CACHE_KEY = 'todo-dev-dashboard:cache:v1';
+/** キャッシュの有効期間（10分）。 */
+export const CACHE_TTL_MS = 10 * 60 * 1000;
+
+interface CacheEntry {
+  fetchedAt: number;
+  data: DashboardData;
+}
+
+export interface LoadResult {
+  data: DashboardData;
+  /** データの取得時刻（epoch ms）。キャッシュの場合はキャッシュした時刻。 */
+  fetchedAt: number;
+  /** ネットワークから取得できずキャッシュを表示している場合は true。 */
+  stale: boolean;
+}
+
+function readCache(): CacheEntry | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CacheEntry;
+    if (typeof parsed.fetchedAt !== 'number' || !parsed.data) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(entry: CacheEntry): void {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(entry));
+  } catch {
+    // 容量超過などで保存できなくても表示は継続する
+  }
+}
+
+async function fetchJson<T>(path: string): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  if (!response.ok) {
+    throw new Error(`GitHub API ${path} が ${response.status} を返しました`);
+  }
+  return (await response.json()) as T;
+}
+
+interface SearchResult {
+  total_count: number;
+}
+
+async function fetchDashboardData(): Promise<DashboardData> {
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch] = await Promise.all([
+    fetchJson<GithubRepo>(`/repos/${REPO}`),
+    fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
+    fetchJson<GithubPull[]>(`/repos/${REPO}/pulls?state=closed&per_page=100`),
+    fetchJson<{ workflow_runs: GithubWorkflowRun[] }>(
+      `/repos/${REPO}/actions/runs?per_page=100`,
+    ),
+    fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:pr+is:merged&per_page=1`),
+    fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`),
+  ]);
+  return {
+    repo,
+    releases: releases.filter((release) => !release.draft),
+    pulls,
+    runs: runs.workflow_runs,
+    mergedPrTotal: mergedSearch.total_count,
+    closedIssueTotal: closedIssueSearch.total_count,
+  };
+}
+
+/**
+ * ダッシュボード用データを取得する。
+ * - キャッシュが新鮮（10分以内）で force でなければキャッシュを返す
+ * - 取得に失敗したら、古くてもキャッシュがあれば stale=true で返す
+ * - キャッシュも無ければ例外を投げる
+ */
+export async function loadDashboardData(force = false): Promise<LoadResult> {
+  const cached = readCache();
+  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return { data: cached.data, fetchedAt: cached.fetchedAt, stale: false };
+  }
+  try {
+    const data = await fetchDashboardData();
+    const entry: CacheEntry = { fetchedAt: Date.now(), data };
+    writeCache(entry);
+    return { data, fetchedAt: entry.fetchedAt, stale: false };
+  } catch (error) {
+    if (cached) {
+      return { data: cached.data, fetchedAt: cached.fetchedAt, stale: true };
+    }
+    throw error;
+  }
+}

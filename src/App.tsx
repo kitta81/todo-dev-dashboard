@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Container,
+  Group,
+  Loader,
+  SimpleGrid,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { loadDashboardData, type LoadResult } from './lib/github';
+import {
+  ciTrend,
+  filterCiRuns,
+  recentMergedPrs,
+  weeklyMergedPrCounts,
+} from './domain/stats';
+import { formatDateTime } from './domain/dates';
+import KpiCards from './components/KpiCards';
+import WeeklyChart from './components/WeeklyChart';
+import CiTrendChart from './components/CiTrendChart';
+import ReleaseTimeline from './components/ReleaseTimeline';
+import RecentPrList from './components/RecentPrList';
+import SnapshotCard from './components/SnapshotCard';
+
+type State =
+  | { kind: 'loading' }
+  | { kind: 'ready'; result: LoadResult }
+  | { kind: 'error'; message: string };
+
+export default function App() {
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async (force: boolean) => {
+    if (force) setRefreshing(true);
+    try {
+      const result = await loadDashboardData(force);
+      setState({ kind: 'ready', result });
+    } catch {
+      setState({
+        kind: 'error',
+        message: 'GitHub API からデータを取得できず、キャッシュもありませんでした。',
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadDashboardData(false)
+      .then((result) => {
+        if (!cancelled) setState({ kind: 'ready', result });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({
+            kind: 'error',
+            message: 'GitHub API からデータを取得できず、キャッシュもありませんでした。',
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <Container size="lg" py="xl">
+      <Stack gap="lg">
+        <Group justify="space-between" align="flex-end" wrap="wrap">
+          <div>
+            <Title order={1} size="h2">
+              TODOアプリ開発ダッシュボード
+            </Title>
+            <Text c="dimmed" size="sm" mt={4}>
+              <Anchor href="https://github.com/kitta81/todo-app" target="_blank" rel="noreferrer">
+                kitta81/todo-app
+              </Anchor>
+              の開発状況（リリース・PR・CI）を GitHub API から取得して表示します。
+            </Text>
+          </div>
+          <Button variant="light" onClick={() => void load(true)} loading={refreshing}>
+            最新の情報に更新
+          </Button>
+        </Group>
+
+        {state.kind === 'loading' && (
+          <Group justify="center" py="xl">
+            <Loader />
+            <Text c="dimmed">データを取得しています…</Text>
+          </Group>
+        )}
+
+        {state.kind === 'error' && (
+          <Alert color="red" title="データを取得できませんでした">
+            {state.message} 時間をおいて再度お試しください。
+          </Alert>
+        )}
+
+        {state.kind === 'ready' && (
+          <>
+            {state.result.stale ? (
+              <Alert color="yellow" title="最新のデータを取得できませんでした">
+                レート制限などのため、前回取得したキャッシュ（{formatDateTime(state.result.fetchedAt)}
+                ）を表示しています。
+              </Alert>
+            ) : (
+              <Text size="xs" c="dimmed">
+                データ取得: {formatDateTime(state.result.fetchedAt)}（10分間はキャッシュを表示します）
+              </Text>
+            )}
+            <KpiCards data={state.result.data} />
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <WeeklyChart weeks={weeklyMergedPrCounts(state.result.data.pulls, 12)} />
+              <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
+            </SimpleGrid>
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <ReleaseTimeline releases={state.result.data.releases} />
+              <Stack gap="md">
+                <RecentPrList pulls={recentMergedPrs(state.result.data.pulls, 10)} />
+                <SnapshotCard />
+              </Stack>
+            </SimpleGrid>
+          </>
+        )}
+      </Stack>
+    </Container>
+  );
+}

@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ciAverageDurationSec,
+  ciSuccessStats,
+  ciTrend,
+  filterCiRuns,
+  formatDuration,
+  formatPercent,
+  recentMergedPrs,
+  weeklyMergedPrCounts,
+} from './stats';
+import type { GithubPull, GithubWorkflowRun } from './types';
+
+function run(partial: Partial<GithubWorkflowRun>): GithubWorkflowRun {
+  return {
+    id: 1,
+    name: 'CI',
+    status: 'completed',
+    conclusion: 'success',
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:01:00Z',
+    html_url: 'https://example.com/run/1',
+    head_branch: 'main',
+    ...partial,
+  };
+}
+
+function pull(partial: Partial<GithubPull>): GithubPull {
+  return {
+    id: 1,
+    number: 1,
+    title: 'PR',
+    html_url: 'https://example.com/pr/1',
+    state: 'closed',
+    created_at: '2026-12-01T00:00:00Z',
+    closed_at: '2026-12-01T01:00:00Z',
+    merged_at: null,
+    user: { login: 'kitta81' },
+    ...partial,
+  };
+}
+
+describe('filterCiRuns', () => {
+  it('CI ワークフローの実行だけを残す', () => {
+    const runs = [
+      run({ id: 1, name: 'CI' }),
+      run({ id: 2, name: 'Deploy' }),
+      run({ id: 3, name: null }),
+      run({ id: 4, name: 'CI' }),
+    ];
+    expect(filterCiRuns(runs).map((r) => r.id)).toEqual([1, 4]);
+  });
+});
+
+describe('ciSuccessStats', () => {
+  it('成功と失敗から成功率を計算する', () => {
+    const runs = [
+      run({ conclusion: 'success' }),
+      run({ conclusion: 'success' }),
+      run({ conclusion: 'success' }),
+      run({ conclusion: 'failure' }),
+    ];
+    const stats = ciSuccessStats(runs);
+    expect(stats.total).toBe(4);
+    expect(stats.success).toBe(3);
+    expect(stats.failure).toBe(1);
+    expect(stats.rate).toBeCloseTo(0.75);
+  });
+
+  it('キャンセルや実行中は母数に入れない', () => {
+    const runs = [
+      run({ conclusion: 'success' }),
+      run({ conclusion: 'cancelled' }),
+      run({ status: 'in_progress', conclusion: null }),
+    ];
+    const stats = ciSuccessStats(runs);
+    expect(stats.total).toBe(1);
+    expect(stats.rate).toBe(1);
+  });
+
+  it('対象がなければ rate は null', () => {
+    expect(ciSuccessStats([]).rate).toBeNull();
+    expect(ciSuccessStats([run({ conclusion: 'skipped' })]).rate).toBeNull();
+  });
+});
+
+describe('ciAverageDurationSec', () => {
+  it('成功した実行の平均所要時間を返す', () => {
+    const runs = [
+      run({ created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:01:00Z' }),
+      run({ created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:03:00Z' }),
+      run({ conclusion: 'failure', updated_at: '2026-12-01T01:00:00Z' }),
+    ];
+    expect(ciAverageDurationSec(runs)).toBe(120);
+  });
+
+  it('成功した実行がなければ null', () => {
+    expect(ciAverageDurationSec([run({ conclusion: 'failure' })])).toBeNull();
+    expect(ciAverageDurationSec([])).toBeNull();
+  });
+});
+
+describe('ciTrend', () => {
+  it('古い順に並べ、直近 limit 件だけを返す', () => {
+    const runs = [
+      run({ id: 3, created_at: '2026-12-03T00:00:00Z' }),
+      run({ id: 1, created_at: '2026-12-01T00:00:00Z' }),
+      run({ id: 2, created_at: '2026-12-02T00:00:00Z', conclusion: 'failure' }),
+      run({ id: 4, status: 'in_progress', conclusion: null, created_at: '2026-12-04T00:00:00Z' }),
+    ];
+    const trend = ciTrend(runs, 2);
+    expect(trend.map((p) => p.id)).toEqual([2, 3]);
+    expect(trend[0].conclusion).toBe('failure');
+  });
+});
+
+describe('weeklyMergedPrCounts', () => {
+  // 2026-12-03 は木曜日。その週の月曜は 2026-11-30。
+  const now = new Date('2026-12-03T12:00:00');
+
+  it('直近 weeks 週分を 0 件の週も含めて返す', () => {
+    const result = weeklyMergedPrCounts([], 4, now);
+    expect(result).toHaveLength(4);
+    expect(result.map((w) => w.weekStart)).toEqual([
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+    ]);
+    expect(result.every((w) => w.count === 0)).toBe(true);
+  });
+
+  it('マージ日時で週に振り分ける（未マージは数えない）', () => {
+    const pulls = [
+      pull({ merged_at: '2026-12-01T10:00:00' }), // 11/30 の週
+      pull({ merged_at: '2026-12-03T09:00:00' }), // 11/30 の週
+      pull({ merged_at: '2026-11-24T09:00:00' }), // 11/23 の週
+      pull({ merged_at: null }), // 未マージ
+      pull({ merged_at: '2026-10-01T09:00:00' }), // 範囲外
+    ];
+    const result = weeklyMergedPrCounts(pulls, 4, now);
+    expect(result.map((w) => w.count)).toEqual([0, 0, 1, 2]);
+    expect(result[3].label).toBe('11/30');
+  });
+
+  it('日曜日のマージは前の月曜日の週に数える', () => {
+    const pulls = [pull({ merged_at: '2026-11-29T09:00:00' })]; // 日曜 → 11/23 の週
+    const result = weeklyMergedPrCounts(pulls, 4, now);
+    expect(result.map((w) => w.count)).toEqual([0, 0, 1, 0]);
+  });
+});
+
+describe('recentMergedPrs', () => {
+  it('マージ済みだけを新しい順に返す', () => {
+    const pulls = [
+      pull({ number: 1, merged_at: '2026-11-01T00:00:00Z' }),
+      pull({ number: 2, merged_at: null }),
+      pull({ number: 3, merged_at: '2026-12-01T00:00:00Z' }),
+    ];
+    expect(recentMergedPrs(pulls).map((p) => p.number)).toEqual([3, 1]);
+    expect(recentMergedPrs(pulls, 1)).toHaveLength(1);
+  });
+});
+
+describe('formatDuration / formatPercent', () => {
+  it('秒を読みやすい表記にする', () => {
+    expect(formatDuration(45)).toBe('45秒');
+    expect(formatDuration(75)).toBe('1分15秒');
+    expect(formatDuration(600)).toBe('10分00秒');
+    expect(formatDuration(null)).toBe('-');
+  });
+
+  it('割合をパーセント表記にする', () => {
+    expect(formatPercent(1)).toBe('100.0%');
+    expect(formatPercent(0.985)).toBe('98.5%');
+    expect(formatPercent(null)).toBe('-');
+  });
+});
