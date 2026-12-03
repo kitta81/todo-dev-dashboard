@@ -9,6 +9,9 @@ const sampleData = {
   runs: [],
   mergedPrTotal: 42,
   closedIssueTotal: 17,
+  prDetails: [],
+  closedIssues: [],
+  metrics: [],
 } as unknown as DashboardData;
 
 function seedCache(fetchedAt: number): void {
@@ -23,8 +26,21 @@ function okJson(body: unknown): Response {
   } as Response;
 }
 
-function fetchReturningDashboard(): ReturnType<typeof vi.fn> {
+function fetchReturningDashboard() {
   return vi.fn((url: string) => {
+    if (url.includes('raw.githubusercontent.com')) {
+      return Promise.resolve(
+        okJson([
+          {
+            date: '2026-12-03T00:00:00Z',
+            sha: 'abc',
+            tests: 196,
+            coverage: { statements: 94.6, branches: 91.5, functions: 96, lines: 97.3 },
+            source: 'ci',
+          },
+        ]),
+      );
+    }
     if (url.includes('/search/issues') && url.includes('type:pr')) {
       return Promise.resolve(okJson({ total_count: 42 }));
     }
@@ -35,7 +51,20 @@ function fetchReturningDashboard(): ReturnType<typeof vi.fn> {
       return Promise.resolve(okJson({ workflow_runs: [] }));
     }
     if (url.includes('/releases')) return Promise.resolve(okJson([]));
+    if (/\/pulls\/\d+/.test(url)) {
+      return Promise.resolve(
+        okJson({
+          number: 1,
+          additions: 10,
+          deletions: 2,
+          changed_files: 3,
+          review_comments: 1,
+          comments: 0,
+        }),
+      );
+    }
     if (url.includes('/pulls')) return Promise.resolve(okJson([]));
+    if (url.includes('/issues')) return Promise.resolve(okJson([]));
     return Promise.resolve(okJson({ full_name: 'kitta81/todo-app' }));
   });
 }
@@ -94,5 +123,72 @@ describe('loadDashboardData', () => {
     const result = await loadDashboardData(true);
     expect(fetchMock).toHaveBeenCalled();
     expect(result.stale).toBe(false);
+  });
+
+  it('取得した metrics 履歴と Issue が結果に含まれる', async () => {
+    vi.stubGlobal('fetch', fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.metrics).toHaveLength(1);
+    expect(result.data.metrics[0].tests).toBe(196);
+    expect(result.data.closedIssues).toEqual([]);
+    expect(result.data.prDetails).toEqual([]);
+  });
+
+  it('直近のマージ済み PR の詳細を取得する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/pulls?')) {
+          return Promise.resolve(
+            okJson([
+              {
+                id: 1,
+                number: 7,
+                title: 'feat: x',
+                html_url: 'https://example.com/pr/7',
+                state: 'closed',
+                created_at: '2026-12-01T00:00:00Z',
+                closed_at: '2026-12-01T02:00:00Z',
+                merged_at: '2026-12-01T02:00:00Z',
+                user: { login: 'kitta81' },
+              },
+            ]),
+          );
+        }
+        if (/\/pulls\/\d+/.test(url)) {
+          return Promise.resolve(
+            okJson({
+              number: 7,
+              additions: 120,
+              deletions: 30,
+              changed_files: 5,
+              review_comments: 4,
+              comments: 1,
+            }),
+          );
+        }
+        return base(url);
+      }),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.prDetails).toHaveLength(1);
+    expect(result.data.prDetails[0].additions).toBe(120);
+    expect(result.data.prDetails[0].review_comments).toBe(4);
+  });
+
+  it('metrics 履歴の取得に失敗しても全体は成功する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.includes('raw.githubusercontent.com')
+          ? Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.metrics).toEqual([]);
+    expect(result.data.mergedPrTotal).toBe(42);
   });
 });

@@ -15,6 +15,26 @@ function stubFetch() {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
+      if (url.includes('raw.githubusercontent.com')) {
+        return Promise.resolve(
+          okJson([
+            {
+              date: '2026-12-03T13:11:57Z',
+              sha: 'aaa',
+              tests: 186,
+              coverage: { statements: 94.6, branches: 91.5, functions: 96, lines: 97.3 },
+              source: 'release',
+            },
+            {
+              date: '2026-12-03T23:26:30Z',
+              sha: 'bbb',
+              tests: 196,
+              coverage: { statements: 94.6, branches: 91.5, functions: 96, lines: 97.3 },
+              source: 'ci',
+            },
+          ]),
+        );
+      }
       if (url.includes('/search/issues') && url.includes('type:pr')) {
         return Promise.resolve(okJson({ total_count: 130 }));
       }
@@ -56,6 +76,18 @@ function stubFetch() {
           ]),
         );
       }
+      if (/\/pulls\/\d+/.test(url)) {
+        return Promise.resolve(
+          okJson({
+            number: 126,
+            additions: 320,
+            deletions: 45,
+            changed_files: 8,
+            review_comments: 3,
+            comments: 1,
+          }),
+        );
+      }
       if (url.includes('/pulls')) {
         return Promise.resolve(
           okJson([
@@ -69,6 +101,21 @@ function stubFetch() {
               closed_at: '2026-12-03T01:00:00Z',
               merged_at: '2026-12-03T01:00:00Z',
               user: { login: 'kitta81' },
+            },
+          ]),
+        );
+      }
+      if (url.includes('/issues')) {
+        return Promise.resolve(
+          okJson([
+            {
+              id: 1,
+              number: 63,
+              title: 'バックエンド導入',
+              html_url: 'https://example.com/issue/63',
+              state: 'closed',
+              created_at: '2026-12-01T00:00:00Z',
+              closed_at: '2026-12-03T00:00:00Z',
             },
           ]),
         );
@@ -110,6 +157,12 @@ describe('App', () => {
     expect(screen.getByText('110')).toBeInTheDocument();
     expect(screen.getByText('100.0%')).toBeInTheDocument();
     expect(screen.getByText(/ログイン時のクラウド同期/)).toBeInTheDocument();
-    expect(screen.getByText('186 件')).toBeInTheDocument();
+    // metrics 履歴の最新エントリ（196件）が動的に表示される
+    expect(screen.getByText('196 件')).toBeInTheDocument();
+    // PR 詳細（変更行数・レビューコメント数）が一覧に併記される
+    expect(screen.getByText(/レビューコメント 3 件/)).toBeInTheDocument();
+    // リードタイム KPI（作成→マージ 1時間）と Issue 平均クローズ日数（2日）
+    expect(screen.getByText('PR 平均リードタイム')).toBeInTheDocument();
+    expect(screen.getByText('Issue 平均クローズ日数')).toBeInTheDocument();
   });
 });

@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+  averagePrLeadTimeHours,
   ciAverageDurationSec,
   ciSuccessStats,
   ciTrend,
   filterCiRuns,
+  formatDays,
   formatDuration,
+  formatLeadTime,
   formatPercent,
+  issueCloseStats,
+  prLeadTimesHours,
   recentMergedPrs,
+  weeklyAverageLeadTime,
   weeklyMergedPrCounts,
 } from './stats';
-import type { GithubPull, GithubWorkflowRun } from './types';
+import type { GithubIssue, GithubPull, GithubWorkflowRun } from './types';
 
 function run(partial: Partial<GithubWorkflowRun>): GithubWorkflowRun {
   return {
@@ -174,5 +180,95 @@ describe('formatDuration / formatPercent', () => {
     expect(formatPercent(1)).toBe('100.0%');
     expect(formatPercent(0.985)).toBe('98.5%');
     expect(formatPercent(null)).toBe('-');
+  });
+});
+
+describe('prLeadTimesHours / averagePrLeadTimeHours', () => {
+  it('マージ済み PR の作成→マージ時間を集める', () => {
+    const pulls = [
+      pull({ created_at: '2026-12-01T00:00:00Z', merged_at: '2026-12-01T02:00:00Z' }),
+      pull({ created_at: '2026-12-01T00:00:00Z', merged_at: '2026-12-01T06:00:00Z' }),
+      pull({ created_at: '2026-12-01T00:00:00Z', merged_at: null }), // 未マージは除外
+    ];
+    expect(prLeadTimesHours(pulls)).toEqual([2, 6]);
+    expect(averagePrLeadTimeHours(pulls)).toBe(4);
+  });
+
+  it('対象がなければ平均は null', () => {
+    expect(averagePrLeadTimeHours([])).toBeNull();
+    expect(averagePrLeadTimeHours([pull({ merged_at: null })])).toBeNull();
+  });
+});
+
+describe('weeklyAverageLeadTime', () => {
+  // 2026-12-03 は木曜日。その週の月曜は 2026-11-30。
+  const now = new Date('2026-12-03T12:00:00');
+
+  it('週ごとの平均リードタイムを返す（PR が無い週は null）', () => {
+    const pulls = [
+      // 11/30 の週: 2時間と6時間 → 平均4時間
+      pull({ created_at: '2026-12-01T00:00:00', merged_at: '2026-12-01T02:00:00' }),
+      pull({ created_at: '2026-12-02T00:00:00', merged_at: '2026-12-02T06:00:00' }),
+      // 11/23 の週: 24時間
+      pull({ created_at: '2026-11-23T00:00:00', merged_at: '2026-11-24T00:00:00' }),
+      pull({ merged_at: null }),
+    ];
+    const result = weeklyAverageLeadTime(pulls, 4, now);
+    expect(result.map((w) => w.weekStart)).toEqual([
+      '2026-11-09',
+      '2026-11-16',
+      '2026-11-23',
+      '2026-11-30',
+    ]);
+    expect(result.map((w) => w.averageHours)).toEqual([null, null, 24, 4]);
+    expect(result.map((w) => w.count)).toEqual([0, 0, 1, 2]);
+  });
+});
+
+describe('issueCloseStats', () => {
+  function issue(partial: Partial<GithubIssue>): GithubIssue {
+    return {
+      id: 1,
+      number: 1,
+      title: 'Issue',
+      html_url: 'https://example.com/issue/1',
+      state: 'closed',
+      created_at: '2026-12-01T00:00:00Z',
+      closed_at: '2026-12-03T00:00:00Z',
+      ...partial,
+    };
+  }
+
+  it('PR を除外して平均クローズ日数を計算する', () => {
+    const issues = [
+      issue({ created_at: '2026-12-01T00:00:00Z', closed_at: '2026-12-03T00:00:00Z' }), // 2日
+      issue({ created_at: '2026-12-01T00:00:00Z', closed_at: '2026-12-05T00:00:00Z' }), // 4日
+      issue({ pull_request: { url: 'https://example.com/pr' } }), // PR は除外
+      issue({ closed_at: null }), // 未クローズは除外
+    ];
+    const stats = issueCloseStats(issues);
+    expect(stats.count).toBe(2);
+    expect(stats.averageDays).toBe(3);
+  });
+
+  it('対象がなければ averageDays は null', () => {
+    expect(issueCloseStats([])).toEqual({ count: 0, averageDays: null });
+  });
+});
+
+describe('formatLeadTime / formatDays', () => {
+  it('時間を分・時間・日に切り替えて表示する', () => {
+    expect(formatLeadTime(0.5)).toBe('30分');
+    expect(formatLeadTime(3.5)).toBe('3.5時間');
+    expect(formatLeadTime(4)).toBe('4時間');
+    expect(formatLeadTime(48)).toBe('2日');
+    expect(formatLeadTime(50)).toBe('2.1日');
+    expect(formatLeadTime(null)).toBe('-');
+  });
+
+  it('日数を表示する', () => {
+    expect(formatDays(3)).toBe('3日');
+    expect(formatDays(3.25)).toBe('3.3日');
+    expect(formatDays(null)).toBe('-');
   });
 });

@@ -1,14 +1,23 @@
 import type {
   DashboardData,
+  GithubIssue,
   GithubPull,
+  GithubPullDetail,
   GithubRelease,
   GithubRepo,
   GithubWorkflowRun,
+  MetricsEntry,
 } from '../domain/types';
+import { recentMergedPrs } from '../domain/stats';
 
 const API_BASE = 'https://api.github.com';
 const REPO = 'kitta81/todo-app';
-export const CACHE_KEY = 'todo-dev-dashboard:cache:v1';
+/** TODOアプリ側 CI が蓄積するテスト／カバレッジ履歴（metrics ブランチ）。 */
+export const METRICS_HISTORY_URL =
+  'https://raw.githubusercontent.com/kitta81/todo-app/metrics/metrics/history.json';
+/** PR 詳細を取得する直近マージ済み PR の件数。 */
+export const PR_DETAIL_LIMIT = 20;
+export const CACHE_KEY = 'todo-dev-dashboard:cache:v2';
 /** キャッシュの有効期間（10分）。 */
 export const CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -59,17 +68,49 @@ interface SearchResult {
   total_count: number;
 }
 
+/** metrics 履歴を取得する。失敗してもダッシュボード全体は表示できるよう空配列を返す。 */
+async function fetchMetricsHistory(): Promise<MetricsEntry[]> {
+  try {
+    const response = await fetch(METRICS_HISTORY_URL);
+    if (!response.ok) return [];
+    const parsed = (await response.json()) as unknown;
+    return Array.isArray(parsed) ? (parsed as MetricsEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 直近のマージ済み PR の詳細（変更行数・ファイル数・レビューコメント数）を取得する。
+ * 1件の失敗で全体を落とさないよう、成功した分だけを返す。
+ */
+async function fetchPrDetails(pulls: GithubPull[]): Promise<GithubPullDetail[]> {
+  const targets = recentMergedPrs(pulls, PR_DETAIL_LIMIT);
+  const results = await Promise.allSettled(
+    targets.map((pull) => fetchJson<GithubPullDetail>(`/repos/${REPO}/pulls/${pull.number}`)),
+  );
+  return results
+    .filter(
+      (result): result is PromiseFulfilledResult<GithubPullDetail> => result.status === 'fulfilled',
+    )
+    .map((result) => result.value);
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch] = await Promise.all([
-    fetchJson<GithubRepo>(`/repos/${REPO}`),
-    fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
-    fetchJson<GithubPull[]>(`/repos/${REPO}/pulls?state=closed&per_page=100`),
-    fetchJson<{ workflow_runs: GithubWorkflowRun[] }>(
-      `/repos/${REPO}/actions/runs?per_page=100`,
-    ),
-    fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:pr+is:merged&per_page=1`),
-    fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`),
-  ]);
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics] =
+    await Promise.all([
+      fetchJson<GithubRepo>(`/repos/${REPO}`),
+      fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
+      fetchJson<GithubPull[]>(`/repos/${REPO}/pulls?state=closed&per_page=100`),
+      fetchJson<{ workflow_runs: GithubWorkflowRun[] }>(
+        `/repos/${REPO}/actions/runs?per_page=100`,
+      ),
+      fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:pr+is:merged&per_page=1`),
+      fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`),
+      fetchJson<GithubIssue[]>(`/repos/${REPO}/issues?state=closed&per_page=100`),
+      fetchMetricsHistory(),
+    ]);
+  const prDetails = await fetchPrDetails(pulls);
   return {
     repo,
     releases: releases.filter((release) => !release.draft),
@@ -77,6 +118,9 @@ async function fetchDashboardData(): Promise<DashboardData> {
     runs: runs.workflow_runs,
     mergedPrTotal: mergedSearch.total_count,
     closedIssueTotal: closedIssueSearch.total_count,
+    prDetails,
+    closedIssues,
+    metrics,
   };
 }
 

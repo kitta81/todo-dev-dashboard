@@ -16,15 +16,17 @@ import {
   ciTrend,
   filterCiRuns,
   recentMergedPrs,
+  weeklyAverageLeadTime,
   weeklyMergedPrCounts,
 } from './domain/stats';
 import { formatDateTime } from './domain/dates';
 import KpiCards from './components/KpiCards';
 import WeeklyChart from './components/WeeklyChart';
+import LeadTimeChart from './components/LeadTimeChart';
 import CiTrendChart from './components/CiTrendChart';
 import ReleaseTimeline from './components/ReleaseTimeline';
 import RecentPrList from './components/RecentPrList';
-import SnapshotCard from './components/SnapshotCard';
+import MetricsChart from './components/MetricsChart';
 
 type State =
   | { kind: 'loading' }
@@ -117,15 +119,17 @@ export default function App() {
             <KpiCards data={state.result.data} />
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
               <WeeklyChart weeks={weeklyMergedPrCounts(state.result.data.pulls, 12)} />
-              <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
+              <LeadTimeChart weeks={weeklyAverageLeadTime(state.result.data.pulls, 12)} />
             </SimpleGrid>
+            <MetricsChart entries={state.result.data.metrics} />
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
               <ReleaseTimeline releases={state.result.data.releases} />
-              <Stack gap="md">
-                <RecentPrList pulls={recentMergedPrs(state.result.data.pulls, 10)} />
-                <SnapshotCard />
-              </Stack>
             </SimpleGrid>
+            <RecentPrList
+              pulls={recentMergedPrs(state.result.data.pulls, 20)}
+              details={state.result.data.prDetails}
+            />
           </>
         )}
       </Stack>

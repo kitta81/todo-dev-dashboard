@@ -35,6 +35,46 @@ export interface GithubPull {
   user: { login: string } | null;
 }
 
+/** PR 詳細 API（GET /pulls/:number）でだけ返る集計フィールド。 */
+export interface GithubPullDetail {
+  number: number;
+  additions: number;
+  deletions: number;
+  changed_files: number;
+  /** レビューコメント数（レビュー本体へのインラインコメント）。 */
+  review_comments: number;
+  comments: number;
+}
+
+/** issues API の要素。PR も混ざって返るため pull_request の有無で判別する。 */
+export interface GithubIssue {
+  id: number;
+  number: number;
+  title: string;
+  html_url: string;
+  state: string;
+  created_at: string;
+  closed_at: string | null;
+  /** PR の場合にだけ存在する。 */
+  pull_request?: { url: string };
+}
+
+export interface MetricsCoverage {
+  statements: number;
+  branches: number;
+  functions: number;
+  lines: number;
+}
+
+/** TODOアプリ側 CI が metrics ブランチに蓄積するテスト／カバレッジ履歴の1件。 */
+export interface MetricsEntry {
+  date: string;
+  sha: string;
+  tests: number;
+  coverage: MetricsCoverage | null;
+  source: 'release' | 'ci';
+}
+
 export interface GithubWorkflowRun {
   id: number;
   name: string | null;
@@ -58,4 +98,10 @@ export interface DashboardData {
   mergedPrTotal: number;
   /** search API で数えたクローズ済み Issue の総数。 */
   closedIssueTotal: number;
+  /** 直近のマージ済み PR の詳細（サイズ・レビューコメント数）。取得できなかった分は含まれない。 */
+  prDetails: GithubPullDetail[];
+  /** state=closed で取得した Issue 一覧（PR も混在するので利用側で除外する）。 */
+  closedIssues: GithubIssue[];
+  /** metrics ブランチの履歴。取得できなかった場合は空配列。 */
+  metrics: MetricsEntry[];
 }

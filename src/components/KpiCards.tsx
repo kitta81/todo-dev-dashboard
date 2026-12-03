@@ -4,8 +4,12 @@ import {
   ciAverageDurationSec,
   ciSuccessStats,
   filterCiRuns,
+  formatDays,
   formatDuration,
+  formatLeadTime,
   formatPercent,
+  issueCloseStats,
+  prLeadTimesHours,
 } from '../domain/stats';
 import { formatDate } from '../domain/dates';
 
@@ -40,9 +44,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
   const successStats = ciSuccessStats(ciRuns);
   const avgDuration = ciAverageDurationSec(ciRuns);
   const latest = data.releases[0];
+  const leadTimes = prLeadTimesHours(data.pulls);
+  const avgLeadTime =
+    leadTimes.length === 0
+      ? null
+      : leadTimes.reduce((sum, h) => sum + h, 0) / leadTimes.length;
+  const issueStats = issueCloseStats(data.closedIssues);
 
   return (
-    <SimpleGrid cols={{ base: 2, sm: 3, lg: 6 }} spacing="md">
+    <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="md">
       <KpiCard
         label="最新バージョン"
         value={latest ? latest.tag_name : '-'}
@@ -72,6 +82,24 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         label="CI 平均所要時間"
         value={formatDuration(avgDuration)}
         sub="成功した CI 実行の平均"
+      />
+      <KpiCard
+        label="PR 平均リードタイム"
+        value={formatLeadTime(avgLeadTime)}
+        sub={
+          leadTimes.length > 0
+            ? `マージ済み PR ${leadTimes.length} 件の作成→マージ平均`
+            : '対象データなし'
+        }
+      />
+      <KpiCard
+        label="Issue 平均クローズ日数"
+        value={formatDays(issueStats.averageDays)}
+        sub={
+          issueStats.count > 0
+            ? `クローズ済み Issue ${issueStats.count} 件の作成→クローズ平均`
+            : '対象データなし'
+        }
       />
     </SimpleGrid>
   );

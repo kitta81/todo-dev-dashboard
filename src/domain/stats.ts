@@ -1,4 +1,4 @@
-import type { GithubPull, GithubWorkflowRun } from './types';
+import type { GithubIssue, GithubPull, GithubWorkflowRun } from './types';
 
 /** 対象ワークフローの表示名（todo-app の .github/workflows/ci.yml の name）。 */
 export const CI_WORKFLOW_NAME = 'CI';
@@ -140,4 +140,112 @@ export function formatDuration(totalSec: number | null): string {
 export function formatPercent(rate: number | null): string {
   if (rate === null || !Number.isFinite(rate)) return '-';
   return `${(rate * 100).toFixed(1)}%`;
+}
+
+/**
+ * マージ済み PR のリードタイム（作成 → マージ、時間単位）を有効なものだけ集める。
+ */
+export function prLeadTimesHours(pulls: GithubPull[]): number[] {
+  return pulls
+    .filter((pull) => pull.merged_at !== null)
+    .map((pull) => (Date.parse(pull.merged_at as string) - Date.parse(pull.created_at)) / 3_600_000)
+    .filter((hours) => Number.isFinite(hours) && hours >= 0);
+}
+
+/** PR リードタイムの平均（時間）。対象がなければ null。 */
+export function averagePrLeadTimeHours(pulls: GithubPull[]): number | null {
+  const times = prLeadTimesHours(pulls);
+  if (times.length === 0) return null;
+  return times.reduce((sum, h) => sum + h, 0) / times.length;
+}
+
+export interface WeeklyLeadTime {
+  /** 週の開始日（月曜）の 'YYYY-MM-DD'。 */
+  weekStart: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+  /** その週にマージされた PR の平均リードタイム（時間）。なければ null。 */
+  averageHours: number | null;
+  /** その週にマージされた PR 数。 */
+  count: number;
+}
+
+/**
+ * マージ済み PR のリードタイムを週ごとに平均する。
+ * 直近 weeks 週分を、PR が無い週も含めて返す（その週の平均は null）。
+ */
+export function weeklyAverageLeadTime(
+  pulls: GithubPull[],
+  weeks = 12,
+  now: Date = new Date(),
+): WeeklyLeadTime[] {
+  const currentWeekStart = startOfWeek(now);
+  const buckets: { weekStart: string; label: string; totalHours: number; count: number }[] = [];
+  for (let i = weeks - 1; i >= 0; i--) {
+    const start = new Date(currentWeekStart);
+    start.setDate(start.getDate() - i * 7);
+    buckets.push({
+      weekStart: weekKey(start),
+      label: `${start.getMonth() + 1}/${start.getDate()}`,
+      totalHours: 0,
+      count: 0,
+    });
+  }
+  const indexByKey = new Map(buckets.map((bucket, i) => [bucket.weekStart, i]));
+  for (const pull of pulls) {
+    if (!pull.merged_at) continue;
+    const hours = (Date.parse(pull.merged_at) - Date.parse(pull.created_at)) / 3_600_000;
+    if (!Number.isFinite(hours) || hours < 0) continue;
+    const key = weekKey(startOfWeek(new Date(pull.merged_at)));
+    const index = indexByKey.get(key);
+    if (index !== undefined) {
+      buckets[index].totalHours += hours;
+      buckets[index].count += 1;
+    }
+  }
+  return buckets.map((bucket) => ({
+    weekStart: bucket.weekStart,
+    label: bucket.label,
+    averageHours: bucket.count === 0 ? null : bucket.totalHours / bucket.count,
+    count: bucket.count,
+  }));
+}
+
+export interface IssueCloseStats {
+  /** 集計対象になった Issue 数（PR を除くクローズ済み）。 */
+  count: number;
+  /** 作成 → クローズの平均日数。対象がなければ null。 */
+  averageDays: number | null;
+}
+
+/**
+ * クローズ済み Issue（PR を除く）の、作成からクローズまでの平均日数を集計する。
+ * issues API は PR も混ぜて返すので、pull_request を持つ要素は除外する。
+ */
+export function issueCloseStats(issues: GithubIssue[]): IssueCloseStats {
+  const daysList = issues
+    .filter((issue) => !issue.pull_request && issue.closed_at !== null)
+    .map(
+      (issue) => (Date.parse(issue.closed_at as string) - Date.parse(issue.created_at)) / 86_400_000,
+    )
+    .filter((days) => Number.isFinite(days) && days >= 0);
+  if (daysList.length === 0) return { count: 0, averageDays: null };
+  return {
+    count: daysList.length,
+    averageDays: daysList.reduce((sum, d) => sum + d, 0) / daysList.length,
+  };
+}
+
+/** リードタイム（時間）を「45分」「3.5時間」「2.1日」のような表示用文字列にする。 */
+export function formatLeadTime(hours: number | null): string {
+  if (hours === null || !Number.isFinite(hours) || hours < 0) return '-';
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}分`;
+  if (hours < 24) return `${Number(hours.toFixed(1))}時間`;
+  return `${Number((hours / 24).toFixed(1))}日`;
+}
+
+/** 日数を「3.2日」のような表示用文字列にする。 */
+export function formatDays(days: number | null): string {
+  if (days === null || !Number.isFinite(days)) return '-';
+  return `${Number(days.toFixed(1))}日`;
 }

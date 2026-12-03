@@ -14,3 +14,18 @@
 ### 残っている作業
 
 - GitHub Pages の有効化（Settings → Pages で Source を「GitHub Actions」に設定）※ブラウザ作業のため別途実施。有効化後に Deploy ワークフローを再実行する
+
+## 2026-12-04（リードタイム系とテスト／カバレッジ推移の追加）
+
+- リードタイム系を追加
+  - KPI に「PR 平均リードタイム」（マージ済み PR の作成→マージ平均）と「Issue 平均クローズ日数」（クローズ済み Issue の作成→クローズ平均、PR を除外）を追加し、KPI は8枚構成に
+  - 「週ごとの PR リードタイム（平均）」棒グラフを追加
+  - 最近マージされた PR 一覧を20件に増やし、直近20件の PR 詳細（変更行数 +additions / -deletions、変更ファイル数、レビューコメント数）を併記。詳細取得は Promise.allSettled で1件の失敗が全体に影響しないようにし、既存の10分キャッシュに相乗り
+  - 集計は `src/domain/stats.ts` の純粋関数（prLeadTimesHours / weeklyAverageLeadTime / issueCloseStats / formatLeadTime / formatDays）に切り出し
+- テスト数とカバレッジの推移を追加
+  - TODOアプリ側 CI が metrics ブランチに蓄積する `metrics/history.json`（raw.githubusercontent.com）を取得（失敗しても他の表示は継続し、履歴だけ空になる）
+  - 静的スナップショットカード（SnapshotCard / domain/snapshot.ts）を廃止し、`MetricsChart` に置き換え: 最新値（テスト件数とカバレッジ4指標）は履歴の最新エントリから動的に表示し、テスト件数の棒グラフとカバレッジの折れ線グラフ（SVG、coverage が null の点は線を繋がない）を表示
+  - 履歴の整形は `src/domain/metrics.ts` の純粋関数（sortMetrics / latestMetrics / latestWithCoverage / metricsChartPoints）に切り出し
+- データ取得の追加に伴いキャッシュキーを v2 に更新（データ形状の変更のため）
+- API 呼び出しは1回の読み込みで約27回（PR 詳細20件を含む）。未認証の上限（60回/時/IP）に対し10分キャッシュで吸収する想定
+- テストは計33件（従来19件＋新規14件: リードタイム・Issue 集計・整形、metrics 履歴、取得層、App 表示）に増え、全て通過。typecheck / lint / build も成功
