@@ -151,6 +151,7 @@ export function commitStreak(commitDates: string[], now: Date = new Date()): Com
   const todayKey = dayKey(now);
   const committed = new Set<string>();
   for (const raw of commitDates) {
+    if (!raw) continue;
     const parsed = new Date(raw);
     if (!Number.isFinite(parsed.getTime())) continue;
     const key = dayKey(parsed);
@@ -158,7 +159,8 @@ export function commitStreak(commitDates: string[], now: Date = new Date()): Com
     committed.add(key);
   }
   if (committed.size === 0) return { days: 0, reachedEdge: false };
-  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  // 日付の加減算は DST 境界でのずれを避けるため正午基準で行う。
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
   if (!committed.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
   let days = 0;
   while (committed.has(dayKey(cursor))) {
