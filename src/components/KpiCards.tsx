@@ -3,6 +3,7 @@ import type { DashboardData } from '../domain/types';
 import {
   ciAverageDurationSec,
   ciSuccessStats,
+  commitStreak,
   filterCiRuns,
   formatDays,
   formatDuration,
@@ -11,6 +12,7 @@ import {
   issueCloseStats,
   prLeadTimesHours,
 } from '../domain/stats';
+import { COMMIT_HISTORY_LIMIT } from '../lib/github';
 import { formatDate } from '../domain/dates';
 
 function KpiCard({
@@ -50,6 +52,14 @@ export default function KpiCards({ data }: { data: DashboardData }) {
       ? null
       : leadTimes.reduce((sum, h) => sum + h, 0) / leadTimes.length;
   const issueStats = issueCloseStats(data.closedIssues);
+  const streak = commitStreak(
+    data.commits.flatMap((commit) =>
+      commit.commit.author ? [commit.commit.author.date] : [],
+    ),
+  );
+  // 取得した範囲の端まで連続していた場合、実際はもっと長い可能性がある
+  const streakCapped =
+    streak.reachedEdge && data.commits.length >= COMMIT_HISTORY_LIMIT;
 
   return (
     <SimpleGrid cols={{ base: 2, sm: 3, lg: 4 }} spacing="md">
@@ -100,6 +110,11 @@ export default function KpiCards({ data }: { data: DashboardData }) {
             ? `クローズ済み Issue ${issueStats.count} 件の作成→クローズ平均`
             : '対象データなし'
         }
+      />
+      <KpiCard
+        label="連続コミット日数"
+        value={streakCapped ? `${streak.days}日以上` : `${streak.days}日`}
+        sub={`main ブランチへのコミット（直近${COMMIT_HISTORY_LIMIT}件から集計）`}
       />
     </SimpleGrid>
   );

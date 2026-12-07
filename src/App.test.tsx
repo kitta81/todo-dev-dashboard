@@ -120,6 +120,19 @@ function stubFetch() {
           ]),
         );
       }
+      if (url.includes('/commits')) {
+        // 今日と昨日の正午のコミット（ストリーク2日分）
+        const todayNoon = new Date();
+        todayNoon.setHours(12, 0, 0, 0);
+        const yesterdayNoon = new Date(todayNoon);
+        yesterdayNoon.setDate(yesterdayNoon.getDate() - 1);
+        return Promise.resolve(
+          okJson([
+            { sha: 'aaa', commit: { author: { date: todayNoon.toISOString() } } },
+            { sha: 'bbb', commit: { author: { date: yesterdayNoon.toISOString() } } },
+          ]),
+        );
+      }
       return Promise.resolve(
         okJson({
           full_name: 'kitta81/todo-app',
@@ -164,5 +177,9 @@ describe('App', () => {
     // リードタイム KPI（作成→マージ 1時間）と Issue 平均クローズ日数（2日）
     expect(screen.getByText('PR 平均リードタイム')).toBeInTheDocument();
     expect(screen.getByText('Issue 平均クローズ日数')).toBeInTheDocument();
+    // ストリーク KPI（今日・昨日のコミットで2日）
+    expect(screen.getByText('連続コミット日数')).toBeInTheDocument();
+    // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
+    expect(screen.getAllByText('2日')).toHaveLength(2);
   });
 });

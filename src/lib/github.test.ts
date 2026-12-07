@@ -12,6 +12,7 @@ const sampleData = {
   prDetails: [],
   closedIssues: [],
   metrics: [],
+  commits: [],
 } as unknown as DashboardData;
 
 function seedCache(fetchedAt: number): void {
@@ -65,6 +66,14 @@ function fetchReturningDashboard() {
     }
     if (url.includes('/pulls')) return Promise.resolve(okJson([]));
     if (url.includes('/issues')) return Promise.resolve(okJson([]));
+    if (url.includes('/commits')) {
+      return Promise.resolve(
+        okJson([
+          { sha: 'abc', commit: { author: { date: '2026-12-07T00:00:00Z' } } },
+          { sha: 'def', commit: { author: { date: '2026-12-06T00:00:00Z' } } },
+        ]),
+      );
+    }
     return Promise.resolve(okJson({ full_name: 'kitta81/todo-app' }));
   });
 }
@@ -132,6 +141,8 @@ describe('loadDashboardData', () => {
     expect(result.data.metrics[0].tests).toBe(196);
     expect(result.data.closedIssues).toEqual([]);
     expect(result.data.prDetails).toEqual([]);
+    expect(result.data.commits).toHaveLength(2);
+    expect(result.data.commits[0].commit.author?.date).toBe('2026-12-07T00:00:00Z');
   });
 
   it('直近のマージ済み PR の詳細を取得する', async () => {
