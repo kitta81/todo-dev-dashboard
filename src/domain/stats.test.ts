@@ -328,4 +328,11 @@ describe('commitStreak', () => {
       reachedEdge: true,
     });
   });
+
+  it('falsy な値が混ざっても正しく数える', () => {
+    // API の不具合等で null / undefined / 空文字が紛れ込んだ場合も、
+    // 1970-01-01 として扱わずに無視する（reachedEdge が壊れないこと）。
+    const dirty = [null, undefined, '', daysAgo(0), daysAgo(1)] as unknown as string[];
+    expect(commitStreak(dirty, now)).toEqual({ days: 2, reachedEdge: true });
+  });
 });
