@@ -75,6 +75,14 @@ export interface MetricsEntry {
   source: 'release' | 'ci';
 }
 
+/** commits API の要素。ストリーク集計にはコミット日時だけを使う。 */
+export interface GithubCommit {
+  sha: string;
+  commit: {
+    author: { date: string } | null;
+  };
+}
+
 export interface GithubWorkflowRun {
   id: number;
   name: string | null;
@@ -104,4 +112,6 @@ export interface DashboardData {
   closedIssues: GithubIssue[];
   /** metrics ブランチの履歴。取得できなかった場合は空配列。 */
   metrics: MetricsEntry[];
+  /** 直近のコミット（main ブランチ、最新 100 件）。ストリーク集計に使う。 */
+  commits: GithubCommit[];
 }

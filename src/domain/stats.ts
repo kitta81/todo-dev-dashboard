@@ -126,6 +126,54 @@ export function recentMergedPrs(pulls: GithubPull[], limit = 10): GithubPull[] {
     .slice(0, limit);
 }
 
+export interface CommitStreak {
+  /** 連続コミット日数。今日も昨日もコミットが無ければ 0。 */
+  days: number;
+  /** 渡された範囲の最古の日まで連続していた場合 true。 */
+  reachedEdge: boolean;
+}
+
+/** 日付をローカルの 'YYYY-MM-DD' にする。 */
+function dayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * コミット日時の一覧から、現在の連続コミット日数を数える。
+ * 今日にコミットが無ければ昨日を起点にする（まだ今日の分を積んでいないだけの
+ * 場合にストリークを切らさないため）。未来の日時と無効な日付は無視する。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function commitStreak(commitDates: string[], now: Date = new Date()): CommitStreak {
+  const todayKey = dayKey(now);
+  const committed = new Set<string>();
+  for (const raw of commitDates) {
+    const parsed = new Date(raw);
+    if (!Number.isFinite(parsed.getTime())) continue;
+    const key = dayKey(parsed);
+    if (key > todayKey) continue;
+    committed.add(key);
+  }
+  if (committed.size === 0) return { days: 0, reachedEdge: false };
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!committed.has(dayKey(cursor))) cursor.setDate(cursor.getDate() - 1);
+  let days = 0;
+  while (committed.has(dayKey(cursor))) {
+    days += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  if (days === 0) return { days: 0, reachedEdge: false };
+  // 遡り終えた位置の翌日が、渡された範囲の最古の日だった場合
+  const streakStartKey = dayKey(
+    new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1),
+  );
+  const earliest = [...committed].sort()[0];
+  return { days, reachedEdge: earliest === streakStartKey };
+}
+
 /** 秒を「1分15秒」「45秒」のような表示用文字列にする。 */
 export function formatDuration(totalSec: number | null): string {
   if (totalSec === null || !Number.isFinite(totalSec)) return '-';

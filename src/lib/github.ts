@@ -1,5 +1,6 @@
 import type {
   DashboardData,
+  GithubCommit,
   GithubIssue,
   GithubPull,
   GithubPullDetail,
@@ -17,7 +18,9 @@ export const METRICS_HISTORY_URL =
   'https://raw.githubusercontent.com/kitta81/todo-app/metrics/metrics/history.json';
 /** PR 詳細を取得する直近マージ済み PR の件数。 */
 export const PR_DETAIL_LIMIT = 20;
-export const CACHE_KEY = 'todo-dev-dashboard:cache:v2';
+/** ストリーク集計のために取得する直近コミットの件数。 */
+export const COMMIT_HISTORY_LIMIT = 100;
+export const CACHE_KEY = 'todo-dev-dashboard:cache:v3';
 /** キャッシュの有効期間（10分）。 */
 export const CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -97,7 +100,7 @@ async function fetchPrDetails(pulls: GithubPull[]): Promise<GithubPullDetail[]> 
 }
 
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics] =
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits] =
     await Promise.all([
       fetchJson<GithubRepo>(`/repos/${REPO}`),
       fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -109,6 +112,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
       fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`),
       fetchJson<GithubIssue[]>(`/repos/${REPO}/issues?state=closed&per_page=100`),
       fetchMetricsHistory(),
+      fetchJson<GithubCommit[]>(`/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`),
     ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -121,6 +125,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     prDetails,
     closedIssues,
     metrics,
+    commits,
   };
 }
 

@@ -4,6 +4,7 @@ import {
   ciAverageDurationSec,
   ciSuccessStats,
   ciTrend,
+  commitStreak,
   filterCiRuns,
   formatDays,
   formatDuration,
@@ -270,5 +271,61 @@ describe('formatLeadTime / formatDays', () => {
     expect(formatDays(3)).toBe('3日');
     expect(formatDays(3.25)).toBe('3.3日');
     expect(formatDays(null)).toBe('-');
+  });
+});
+
+describe('commitStreak', () => {
+  // 2026-12-08（火）12:00 を「今」とする。日付の境界を避けるため正午基準。
+  const now = new Date(2026, 11, 8, 12, 0, 0);
+
+  /** now から daysAgo 日前の正午の ISO 文字列（コミット日時を模す）。 */
+  function daysAgo(days: number): string {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    return d.toISOString();
+  }
+
+  it('今日から3日連続なら3日', () => {
+    expect(commitStreak([daysAgo(0), daysAgo(1), daysAgo(2)], now)).toEqual({
+      days: 3,
+      reachedEdge: true,
+    });
+  });
+
+  it('今日のコミットがまだ無く、昨日まで3日連続なら3日', () => {
+    expect(commitStreak([daysAgo(1), daysAgo(2), daysAgo(3)], now)).toEqual({
+      days: 3,
+      reachedEdge: true,
+    });
+  });
+
+  it('今日も昨日もコミットが無ければ0日', () => {
+    expect(commitStreak([daysAgo(2), daysAgo(3)], now)).toEqual({ days: 0, reachedEdge: false });
+  });
+
+  it('コミットが無ければ0日', () => {
+    expect(commitStreak([], now)).toEqual({ days: 0, reachedEdge: false });
+  });
+
+  it('途切れた日があればそこで止まる', () => {
+    // 今日・昨日はあるが、3日前が無く4日前にある
+    expect(commitStreak([daysAgo(0), daysAgo(1), daysAgo(3)], now)).toEqual({
+      days: 2,
+      reachedEdge: false,
+    });
+  });
+
+  it('同じ日に複数コミットがあっても1日として数える', () => {
+    expect(commitStreak([daysAgo(0), daysAgo(0), daysAgo(1)], now)).toEqual({
+      days: 2,
+      reachedEdge: true,
+    });
+  });
+
+  it('無効な日付と未来のコミットは無視する', () => {
+    expect(commitStreak(['not-a-date', daysAgo(0), daysAgo(-1)], now)).toEqual({
+      days: 1,
+      reachedEdge: true,
+    });
   });
 });
