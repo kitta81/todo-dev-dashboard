@@ -179,6 +179,9 @@ describe('App', () => {
     expect(screen.getByText('Issue 平均クローズ日数')).toBeInTheDocument();
     // ストリーク KPI（今日・昨日のコミットで2日）
     expect(screen.getByText('連続コミット日数')).toBeInTheDocument();
+    // 今週のマージ数 KPI（モックのマージ日は先週のため 0 件）
+    expect(screen.getByText('今週のマージ数')).toBeInTheDocument();
+    expect(screen.getByText('0件')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText('2日')).toHaveLength(2);
   });
