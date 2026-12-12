@@ -118,6 +118,38 @@ export function weeklyMergedPrCounts(
   return buckets;
 }
 
+export interface ThisWeekMergedPrs {
+  /** 今週（月曜始まり）にマージされた PR 数。 */
+  count: number;
+  /** 週の開始日（月曜）の 'YYYY-MM-DD'。 */
+  weekStart: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+}
+
+/**
+ * 今週にマージされた PR の件数を数える。
+ * 未マージ・無効な日付・未来のマージ日時は数えない。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function mergedPrsThisWeek(
+  pulls: GithubPull[],
+  now: Date = new Date(),
+): ThisWeekMergedPrs {
+  const start = startOfWeek(now);
+  const count = pulls.filter((pull) => {
+    if (!pull.merged_at) return false;
+    const merged = new Date(pull.merged_at);
+    if (!Number.isFinite(merged.getTime())) return false;
+    return merged >= start && merged <= now;
+  }).length;
+  return {
+    count,
+    weekStart: weekKey(start),
+    label: `${start.getMonth() + 1}/${start.getDate()}`,
+  };
+}
+
 /** マージ済み PR を新しい順に並べる。 */
 export function recentMergedPrs(pulls: GithubPull[], limit = 10): GithubPull[] {
   return pulls

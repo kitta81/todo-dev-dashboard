@@ -10,6 +10,7 @@ import {
   formatLeadTime,
   formatPercent,
   issueCloseStats,
+  mergedPrsThisWeek,
   prLeadTimesHours,
 } from '../domain/stats';
 import { COMMIT_HISTORY_LIMIT } from '../lib/github';
@@ -57,6 +58,7 @@ export default function KpiCards({ data }: { data: DashboardData }) {
       commit.commit.author ? [commit.commit.author.date] : [],
     ),
   );
+  const thisWeek = mergedPrsThisWeek(data.pulls);
   // 取得した範囲の端まで連続していた場合、実際はもっと長い可能性がある
   const streakCapped =
     streak.reachedEdge && data.commits.length >= COMMIT_HISTORY_LIMIT;
@@ -73,6 +75,11 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         label="累計マージ PR 数"
         value={`${data.mergedPrTotal}`}
         sub="search API 集計"
+      />
+      <KpiCard
+        label="今週のマージ数"
+        value={`${thisWeek.count}件`}
+        sub={`${thisWeek.label}週のマージ済み PR`}
       />
       <KpiCard
         label="クローズ済み Issue 数"
