@@ -160,13 +160,14 @@ describe('weeklyMergedPrCounts', () => {
 
 describe('mergedPrsThisWeek', () => {
   // 2026-12-03 は木曜日。その週の月曜は 2026-11-30。
-  const now = new Date('2026-12-03T12:00:00');
+  // 実際の GitHub API は Z 付き ISO 8601 を返すため、モックも Z 付きに統一する。
+  const now = new Date('2026-12-03T12:00:00Z');
 
   it('今週にマージされた PR だけを数える', () => {
     const pulls = [
-      pull({ merged_at: '2026-12-01T10:00:00' }), // 今週
-      pull({ merged_at: '2026-12-03T09:00:00' }), // 今週
-      pull({ merged_at: '2026-11-24T09:00:00' }), // 先週
+      pull({ merged_at: '2026-12-01T10:00:00Z' }), // 今週
+      pull({ merged_at: '2026-12-03T09:00:00Z' }), // 今週
+      pull({ merged_at: '2026-11-24T09:00:00Z' }), // 先週
       pull({ merged_at: null }), // 未マージ
     ];
     expect(mergedPrsThisWeek(pulls, now)).toEqual({
@@ -186,8 +187,8 @@ describe('mergedPrsThisWeek', () => {
 
   it('日曜日のマージはその週に数える', () => {
     // 2026-11-29 は日曜日。その週の月曜は 2026-11-23。
-    const sunday = new Date('2026-11-29T12:00:00');
-    const pulls = [pull({ merged_at: '2026-11-29T09:00:00' })];
+    const sunday = new Date('2026-11-29T12:00:00Z');
+    const pulls = [pull({ merged_at: '2026-11-29T09:00:00Z' })];
     expect(mergedPrsThisWeek(pulls, sunday)).toEqual({
       count: 1,
       weekStart: '2026-11-23',
@@ -198,8 +199,14 @@ describe('mergedPrsThisWeek', () => {
   it('無効なマージ日時は数えない', () => {
     const pulls = [
       pull({ merged_at: 'not-a-date' }),
-      pull({ merged_at: '2026-12-01T10:00:00' }),
+      pull({ merged_at: '2026-12-01T10:00:00Z' }),
     ];
+    expect(mergedPrsThisWeek(pulls, now).count).toBe(1);
+  });
+
+  it('クライアント時刻よりわずかに未来のマージ日時も数える', () => {
+    // merged_at はマージ実績のため、時刻のずれで未来に見えても今週分として数える
+    const pulls = [pull({ merged_at: '2026-12-03T12:30:00Z' })];
     expect(mergedPrsThisWeek(pulls, now).count).toBe(1);
   });
 });

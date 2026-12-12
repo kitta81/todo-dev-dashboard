@@ -129,7 +129,8 @@ export interface ThisWeekMergedPrs {
 
 /**
  * 今週にマージされた PR の件数を数える。
- * 未マージ・無効な日付・未来のマージ日時は数えない。
+ * 未マージと無効な日付は数えない。merged_at はマージ実績のため、
+ * クライアント時刻とのわずかなずれで未来に見えても数える。
  * now はテストしやすいよう引数で受ける。
  */
 export function mergedPrsThisWeek(
@@ -141,7 +142,7 @@ export function mergedPrsThisWeek(
     if (!pull.merged_at) return false;
     const merged = new Date(pull.merged_at);
     if (!Number.isFinite(merged.getTime())) return false;
-    return merged >= start && merged <= now;
+    return merged >= start;
   }).length;
   return {
     count,
