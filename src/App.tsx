@@ -14,6 +14,7 @@ import {
 import { loadDashboardData, type LoadResult } from './lib/github';
 import {
   ciTrend,
+  dailyCommitCounts,
   filterCiRuns,
   recentMergedPrs,
   weeklyAverageLeadTime,
@@ -22,6 +23,7 @@ import {
 import { formatDateTime } from './domain/dates';
 import KpiCards from './components/KpiCards';
 import WeeklyChart from './components/WeeklyChart';
+import CommitTrendChart from './components/CommitTrendChart';
 import LeadTimeChart from './components/LeadTimeChart';
 import CiTrendChart from './components/CiTrendChart';
 import ReleaseTimeline from './components/ReleaseTimeline';
@@ -121,11 +123,18 @@ export default function App() {
               <WeeklyChart weeks={weeklyMergedPrCounts(state.result.data.pulls, 12)} />
               <LeadTimeChart weeks={weeklyAverageLeadTime(state.result.data.pulls, 12)} />
             </SimpleGrid>
-            <MetricsChart entries={state.result.data.metrics} />
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <CommitTrendChart
+                days={
+                  state.result.data.recentCommitDates
+                    ? dailyCommitCounts(state.result.data.recentCommitDates, 7)
+                    : null
+                }
+              />
               <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
-              <ReleaseTimeline releases={state.result.data.releases} />
             </SimpleGrid>
+            <MetricsChart entries={state.result.data.metrics} />
+            <ReleaseTimeline releases={state.result.data.releases} />
             <RecentPrList
               pulls={recentMergedPrs(state.result.data.pulls, 20)}
               details={state.result.data.prDetails}

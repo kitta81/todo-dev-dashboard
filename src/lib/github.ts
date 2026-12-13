@@ -21,8 +21,8 @@ export const METRICS_HISTORY_URL =
 export const PR_DETAIL_LIMIT = 20;
 /** ストリーク集計のために取得する直近コミットの件数。 */
 export const COMMIT_HISTORY_LIMIT = 100;
-/** Dependabot 未処理 PR の集計対象リポジトリ。 */
-export const DEPENDABOT_TARGET_REPOS = [
+/** Dependabot 未処理 PR と直近コミットの集計対象リポジトリ。 */
+export const TARGET_REPOS = [
   'todo-app',
   'reading-log',
   'pomodoro-timer',
@@ -132,7 +132,7 @@ interface SearchIssuesResult {
 async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[] | undefined> {
   try {
     const [owner] = REPO.split('/');
-    const repos = DEPENDABOT_TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
     const result = await fetchJson<SearchIssuesResult>(
       `/search/issues?q=author:dependabot%5Bbot%5D+type:pr+is:open+${repos}&per_page=100`,
     );
@@ -150,8 +150,52 @@ async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[] | undefin
   }
 }
 
+interface SearchCommitsResult {
+  total_count: number;
+  items: {
+    commit: {
+      committer: { date: string } | null;
+    };
+  }[];
+}
+
+/** 直近コミット取得で辿る最大ページ数（1ページ100件）。 */
+export const COMMIT_SEARCH_MAX_PAGES = 3;
+
+/**
+ * 対象リポジトリの直近コミットの日時（committer date）を search API で取得する。
+ * 7リポジトリ分を1クエリにまとめ、直近7日で100件を超えるため
+ * 最大 COMMIT_SEARCH_MAX_PAGES ページまで辿る。日付の絞り込みは
+ * タイムゾーンのずれを吸収するため8日前からとし、日別集計側で
+ * 直近7日に切り取る。失敗時は undefined を返し、ダッシュボード全体の
+ * 読み込みを落とさない（カードはプレースホルダ表示になる）。
+ */
+async function fetchRecentCommitDates(): Promise<string[] | undefined> {
+  try {
+    const [owner] = REPO.split('/');
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const since = new Date(Date.now() - 8 * 86_400_000).toISOString().slice(0, 10);
+    const dates: string[] = [];
+    for (let page = 1; page <= COMMIT_SEARCH_MAX_PAGES; page++) {
+      const result = await fetchJson<SearchCommitsResult>(
+        `/search/commits?q=${repos}+committer-date:%3E%3D${since}` +
+          `&sort=committer-date&order=desc&per_page=100&page=${page}`,
+      );
+      const items = Array.isArray(result.items) ? result.items : [];
+      for (const item of items) {
+        const date = item?.commit?.committer?.date;
+        if (date) dates.push(date);
+      }
+      if (items.length < 100 || dates.length >= result.total_count) break;
+    }
+    return dates;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs] =
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates] =
     await Promise.all([
       fetchJson<GithubRepo>(`/repos/${REPO}`),
       fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -165,6 +209,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
       fetchMetricsHistory(),
       fetchJson<GithubCommit[]>(`/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`),
       fetchDependabotOpenPrs(),
+      fetchRecentCommitDates(),
     ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -179,6 +224,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     metrics,
     commits,
     dependabotOpenPrs,
+    recentCommitDates,
   };
 }
 

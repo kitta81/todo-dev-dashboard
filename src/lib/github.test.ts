@@ -91,6 +91,18 @@ function fetchReturningDashboard() {
     }
     if (url.includes('/pulls')) return Promise.resolve(okJson([]));
     if (url.includes('/issues')) return Promise.resolve(okJson([]));
+    if (url.includes('/search/commits')) {
+      return Promise.resolve(
+        okJson({
+          total_count: 3,
+          items: [
+            { commit: { committer: { date: '2026-12-13T03:00:00Z' } } },
+            { commit: { committer: { date: '2026-12-13T02:00:00Z' } } },
+            { commit: { committer: { date: '2026-12-12T02:00:00Z' } } },
+          ],
+        }),
+      );
+    }
     if (url.includes('/commits')) {
       return Promise.resolve(
         okJson([
@@ -248,6 +260,53 @@ describe('loadDashboardData', () => {
     );
     const result = await loadDashboardData();
     expect(result.data.metrics).toEqual([]);
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+
+  it('直近コミットの日時を search API から取得する', async () => {
+    vi.stubGlobal('fetch', fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.recentCommitDates).toEqual([
+      '2026-12-13T03:00:00Z',
+      '2026-12-13T02:00:00Z',
+      '2026-12-12T02:00:00Z',
+    ]);
+  });
+
+  it('直近コミットが100件を超えたら次のページも取得する', async () => {
+    const base = fetchReturningDashboard();
+    const pageItems = (count: number) =>
+      Array.from({ length: count }, () => ({
+        commit: { committer: { date: '2026-12-13T03:00:00Z' } },
+      }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('/search/commits')) {
+          const page = Number(new URL(url).searchParams.get('page'));
+          return Promise.resolve(
+            okJson({ total_count: 150, items: pageItems(page === 1 ? 100 : 50) }),
+          );
+        }
+        return base(url);
+      }),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.recentCommitDates).toHaveLength(150);
+  });
+
+  it('直近コミット検索の失敗時は undefined になり、全体の表示は継続する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.includes('/search/commits')
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.recentCommitDates).toBeUndefined();
     expect(result.data.mergedPrTotal).toBe(42);
   });
 });

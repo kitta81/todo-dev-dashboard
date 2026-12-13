@@ -130,4 +130,9 @@ export interface DashboardData {
    * v3 キャッシュには無い場合があるため optional。
    */
   dependabotOpenPrs?: OpenPrForDependabot[];
+  /**
+   * 対象7リポジトリの直近コミットの日時（committer date、ISO 文字列）。
+   * 日別コミット数の集計に使う。取得失敗時と v3 キャッシュには無いため optional。
+   */
+  recentCommitDates?: string[];
 }

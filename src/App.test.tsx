@@ -145,6 +145,19 @@ function stubFetch() {
           ]),
         );
       }
+      if (url.includes('/search/commits')) {
+        const todayNoon = new Date();
+        todayNoon.setHours(12, 0, 0, 0);
+        return Promise.resolve(
+          okJson({
+            total_count: 2,
+            items: [
+              { commit: { committer: { date: todayNoon.toISOString() } } },
+              { commit: { committer: { date: todayNoon.toISOString() } } },
+            ],
+          }),
+        );
+      }
       if (url.includes('/commits')) {
         // 今日と昨日の正午のコミット（ストリーク2日分）
         const todayNoon = new Date();
@@ -213,5 +226,7 @@ describe('App', () => {
     expect(screen.getByText('firefly-lights 2件')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText('2日')).toHaveLength(2);
+    // 直近7日間のコミット数グラフ
+    expect(screen.getByText('直近7日間のコミット数')).toBeInTheDocument();
   });
 });

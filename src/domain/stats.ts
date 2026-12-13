@@ -254,6 +254,50 @@ export function commitStreak(commitDates: string[], now: Date = new Date()): Com
   return { days, reachedEdge: earliest === streakStartKey };
 }
 
+export interface DailyCount {
+  /** 日付 'YYYY-MM-DD'（ローカル日付）。 */
+  date: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+  count: number;
+}
+
+/**
+ * コミット日時の一覧を、直近 days 日分（今日を含む）の日別件数に集計する。
+ * 0 件の日も含めて古い順に返す。無効な日付と未来のコミットは無視する。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function dailyCommitCounts(
+  commitDates: string[],
+  days = 7,
+  now: Date = new Date(),
+): DailyCount[] {
+  const todayKey = dayKey(now);
+  const buckets: DailyCount[] = [];
+  // 日付の加減算は DST 境界でのずれを避けるため正午基準で行う。
+  const cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  cursor.setDate(cursor.getDate() - (days - 1));
+  for (let i = 0; i < days; i++) {
+    buckets.push({
+      date: dayKey(cursor),
+      label: `${cursor.getMonth() + 1}/${cursor.getDate()}`,
+      count: 0,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  const indexByKey = new Map(buckets.map((bucket, i) => [bucket.date, i]));
+  for (const raw of commitDates) {
+    if (!raw) continue;
+    const parsed = new Date(raw);
+    if (!Number.isFinite(parsed.getTime())) continue;
+    const key = dayKey(parsed);
+    if (key > todayKey) continue;
+    const index = indexByKey.get(key);
+    if (index !== undefined) buckets[index].count += 1;
+  }
+  return buckets;
+}
+
 /** 秒を「1分15秒」「45秒」のような表示用文字列にする。 */
 export function formatDuration(totalSec: number | null): string {
   if (totalSec === null || !Number.isFinite(totalSec)) return '-';

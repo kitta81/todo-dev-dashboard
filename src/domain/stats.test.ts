@@ -5,6 +5,7 @@ import {
   ciSuccessStats,
   ciTrend,
   commitStreak,
+  dailyCommitCounts,
   filterCiRuns,
   formatDays,
   formatDuration,
@@ -389,6 +390,56 @@ describe('commitStreak', () => {
     // 1970-01-01 として扱わずに無視する（reachedEdge が壊れないこと）。
     const dirty = [null, undefined, '', daysAgo(0), daysAgo(1)] as unknown as string[];
     expect(commitStreak(dirty, now)).toEqual({ days: 2, reachedEdge: true });
+  });
+});
+
+describe('dailyCommitCounts', () => {
+  // 2026-12-14（月）12:00 を「今」とする。日付の境界を避けるため正午基準。
+  const now = new Date(2026, 11, 14, 12, 0, 0);
+
+  /** now から daysAgo 日前の正午の ISO 文字列（コミット日時を模す）。 */
+  function daysAgo(days: number): string {
+    const d = new Date(now);
+    d.setDate(d.getDate() - days);
+    return d.toISOString();
+  }
+
+  it('直近7日分を古い順に返し、0件の日も含める', () => {
+    const result = dailyCommitCounts([daysAgo(0), daysAgo(0), daysAgo(2), daysAgo(6)], 7, now);
+    expect(result.map((d) => d.date)).toEqual([
+      '2026-12-08',
+      '2026-12-09',
+      '2026-12-10',
+      '2026-12-11',
+      '2026-12-12',
+      '2026-12-13',
+      '2026-12-14',
+    ]);
+    expect(result.map((d) => d.count)).toEqual([1, 0, 0, 0, 1, 0, 2]);
+    expect(result[6].label).toBe('12/14');
+  });
+
+  it('7日より前のコミットは数えない', () => {
+    const result = dailyCommitCounts([daysAgo(7), daysAgo(30)], 7, now);
+    expect(result.every((d) => d.count === 0)).toBe(true);
+  });
+
+  it('コミットが無ければ全て0件', () => {
+    const result = dailyCommitCounts([], 7, now);
+    expect(result).toHaveLength(7);
+    expect(result.every((d) => d.count === 0)).toBe(true);
+  });
+
+  it('無効な日付と未来のコミットは無視する', () => {
+    const dirty = [null, undefined, '', 'not-a-date', daysAgo(-1), daysAgo(0)] as unknown as string[];
+    const result = dailyCommitCounts(dirty, 7, now);
+    expect(result.map((d) => d.count)).toEqual([0, 0, 0, 0, 0, 0, 1]);
+  });
+
+  it('days を変えると期間も変わる', () => {
+    const result = dailyCommitCounts([daysAgo(2)], 3, now);
+    expect(result.map((d) => d.date)).toEqual(['2026-12-12', '2026-12-13', '2026-12-14']);
+    expect(result.map((d) => d.count)).toEqual([1, 0, 0]);
   });
 });
 
