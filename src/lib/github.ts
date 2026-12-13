@@ -126,21 +126,28 @@ interface SearchIssuesResult {
  * オープン中の PR を search API で1回だけ取得する。
  * 7リポジトリ分を1クエリにまとめ、未認証の制限（60/hour/IP）に
  * 配慮して追加の呼び出しはこの1回に抑える。items が無ければ空配列にする。
+ * Search API は未認証時の制限が厳しいため、失敗時は undefined を返し、
+ * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
  */
-async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[]> {
-  const repos = DEPENDABOT_TARGET_REPOS.map((repo) => `repo:kitta81/${repo}`).join('+');
-  const result = await fetchJson<SearchIssuesResult>(
-    `/search/issues?q=author:dependabot%5Bbot%5D+type:pr+is:open+${repos}&per_page=100`,
-  );
-  const items = Array.isArray(result.items) ? result.items : [];
-  return items.map((item) => ({
-    number: item.number,
-    title: item.title,
-    html_url: item.html_url,
-    repo: item.repository_url.split('/').at(-1) ?? '',
-    state: item.state,
-    user: item.user,
-  }));
+async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[] | undefined> {
+  try {
+    const [owner] = REPO.split('/');
+    const repos = DEPENDABOT_TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const result = await fetchJson<SearchIssuesResult>(
+      `/search/issues?q=author:dependabot%5Bbot%5D+type:pr+is:open+${repos}&per_page=100`,
+    );
+    const items = Array.isArray(result.items) ? result.items : [];
+    return items.map((item) => ({
+      number: item.number,
+      title: item.title,
+      html_url: item.html_url,
+      repo: item.repository_url.split('/').at(-1) ?? '',
+      state: item.state,
+      user: item.user,
+    }));
+  } catch {
+    return undefined;
+  }
 }
 
 async function fetchDashboardData(): Promise<DashboardData> {

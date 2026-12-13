@@ -221,6 +221,21 @@ describe('loadDashboardData', () => {
     expect(result.data.dependabotOpenPrs?.[0].user?.login).toBe('dependabot[bot]');
   });
 
+  it('Dependabot 検索の失敗時は undefined になり、全体の表示は継続する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.includes('dependabot')
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.dependabotOpenPrs).toBeUndefined();
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+
   it('metrics 履歴の取得に失敗しても全体は成功する', async () => {
     const base = fetchReturningDashboard();
     vi.stubGlobal(
