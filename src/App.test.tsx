@@ -35,6 +35,31 @@ function stubFetch() {
           ]),
         );
       }
+      if (url.includes('/search/issues') && url.includes('dependabot')) {
+        return Promise.resolve(
+          okJson({
+            total_count: 2,
+            items: [
+              {
+                number: 5,
+                title: 'build(deps): bump minor-and-patch',
+                html_url: 'https://github.com/kitta81/firefly-lights/pull/5',
+                state: 'open',
+                repository_url: 'https://api.github.com/repos/kitta81/firefly-lights',
+                user: { login: 'dependabot[bot]' },
+              },
+              {
+                number: 1,
+                title: 'build(deps-dev): bump vite',
+                html_url: 'https://github.com/kitta81/firefly-lights/pull/1',
+                state: 'open',
+                repository_url: 'https://api.github.com/repos/kitta81/firefly-lights',
+                user: { login: 'dependabot[bot]' },
+              },
+            ],
+          }),
+        );
+      }
       if (url.includes('/search/issues') && url.includes('type:pr')) {
         return Promise.resolve(okJson({ total_count: 130 }));
       }
@@ -182,6 +207,10 @@ describe('App', () => {
     // 今週のマージ数 KPI（モックのマージ日は先週のため 0 件）
     expect(screen.getByText('今週のマージ数')).toBeInTheDocument();
     expect(screen.getByText('0件')).toBeInTheDocument();
+    // Dependabot 未処理 PR KPI（モックは firefly-lights の 2 件）
+    expect(screen.getByText('Dependabot 未処理 PR')).toBeInTheDocument();
+    expect(screen.getByText('2件')).toBeInTheDocument();
+    expect(screen.getByText('firefly-lights 2件')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText('2日')).toHaveLength(2);
   });

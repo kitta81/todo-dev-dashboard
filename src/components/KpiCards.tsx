@@ -12,8 +12,9 @@ import {
   issueCloseStats,
   mergedPrsThisWeek,
   prLeadTimesHours,
+  unprocessedDependabotPrs,
 } from '../domain/stats';
-import { COMMIT_HISTORY_LIMIT } from '../lib/github';
+import { COMMIT_HISTORY_LIMIT, DEPENDABOT_TARGET_REPOS } from '../lib/github';
 import { formatDate } from '../domain/dates';
 
 function KpiCard({
@@ -59,6 +60,11 @@ export default function KpiCards({ data }: { data: DashboardData }) {
     ),
   );
   const thisWeek = mergedPrsThisWeek(data.pulls);
+  // v3 キャッシュには dependabotOpenPrs が無い場合がある。その場合は
+  // 件数を出さず、次回更新時に表示される旨だけ出す。
+  const dependabot = data.dependabotOpenPrs
+    ? unprocessedDependabotPrs(data.dependabotOpenPrs)
+    : null;
   // 取得した範囲の端まで連続していた場合、実際はもっと長い可能性がある
   const streakCapped =
     streak.reachedEdge && data.commits.length >= COMMIT_HISTORY_LIMIT;
@@ -80,6 +86,19 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         label="今週のマージ数"
         value={`${thisWeek.count}件`}
         sub={`${thisWeek.label}週のマージ済み PR`}
+      />
+      <KpiCard
+        label="Dependabot 未処理 PR"
+        value={dependabot ? `${dependabot.total}件` : '-'}
+        sub={
+          dependabot
+            ? dependabot.total === 0
+              ? `${DEPENDABOT_TARGET_REPOS.length}リポジトリに未処理なし`
+              : dependabot.byRepo
+                  .map((entry) => `${entry.repo} ${entry.count}件`)
+                  .join('・')
+            : '次回更新時に表示されます'
+        }
       />
       <KpiCard
         label="クローズ済み Issue 数"

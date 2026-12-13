@@ -1,4 +1,9 @@
-import type { GithubIssue, GithubPull, GithubWorkflowRun } from './types';
+import type {
+  GithubIssue,
+  GithubPull,
+  GithubWorkflowRun,
+  OpenPrForDependabot,
+} from './types';
 
 /** 対象ワークフローの表示名（todo-app の .github/workflows/ci.yml の name）。 */
 export const CI_WORKFLOW_NAME = 'CI';
@@ -148,6 +153,46 @@ export function mergedPrsThisWeek(
     count,
     weekStart: weekKey(start),
     label: `${start.getMonth() + 1}/${start.getDate()}`,
+  };
+}
+
+/** Dependabot が作成する PR の作成者ログイン名。 */
+export const DEPENDABOT_BOT_LOGIN = 'dependabot[bot]';
+
+export interface DependabotPrCount {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  count: number;
+}
+
+export interface UnprocessedDependabotPrs {
+  /** オープン中の Dependabot PR の合計件数。 */
+  total: number;
+  /** リポジトリ別の件数。件数降順、同件数は名前順。 */
+  byRepo: DependabotPrCount[];
+}
+
+/**
+ * オープン中の Dependabot PR を数える。
+ * 作成者が dependabot[bot] で state が open のものだけを数え、
+ * リポジトリ別に集計する。検索条件の取りこぼしがあっても
+ * ここで絞り込むため、人の PR やクローズ済みは混ざらない。
+ */
+export function unprocessedDependabotPrs(
+  prs: OpenPrForDependabot[],
+): UnprocessedDependabotPrs {
+  const counts = new Map<string, number>();
+  for (const pr of prs) {
+    if (pr.state !== 'open') continue;
+    if (pr.user?.login !== DEPENDABOT_BOT_LOGIN) continue;
+    counts.set(pr.repo, (counts.get(pr.repo) ?? 0) + 1);
+  }
+  const byRepo = [...counts.entries()]
+    .map(([repo, count]) => ({ repo, count }))
+    .sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo));
+  return {
+    total: byRepo.reduce((sum, entry) => sum + entry.count, 0),
+    byRepo,
   };
 }
 

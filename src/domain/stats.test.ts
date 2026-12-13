@@ -14,10 +14,11 @@ import {
   mergedPrsThisWeek,
   prLeadTimesHours,
   recentMergedPrs,
+  unprocessedDependabotPrs,
   weeklyAverageLeadTime,
   weeklyMergedPrCounts,
 } from './stats';
-import type { GithubIssue, GithubPull, GithubWorkflowRun } from './types';
+import type { GithubIssue, GithubPull, GithubWorkflowRun, OpenPrForDependabot } from './types';
 
 function run(partial: Partial<GithubWorkflowRun>): GithubWorkflowRun {
   return {
@@ -388,5 +389,55 @@ describe('commitStreak', () => {
     // 1970-01-01 として扱わずに無視する（reachedEdge が壊れないこと）。
     const dirty = [null, undefined, '', daysAgo(0), daysAgo(1)] as unknown as string[];
     expect(commitStreak(dirty, now)).toEqual({ days: 2, reachedEdge: true });
+  });
+});
+
+function openPr(partial: Partial<OpenPrForDependabot>): OpenPrForDependabot {
+  return {
+    number: 1,
+    title: 'build(deps): bump x',
+    html_url: 'https://example.com/pr/1',
+    repo: 'todo-app',
+    state: 'open',
+    user: { login: 'dependabot[bot]' },
+    ...partial,
+  };
+}
+
+describe('unprocessedDependabotPrs', () => {
+  it('オープン中の Dependabot PR だけをリポジトリ別に数える', () => {
+    const prs = [
+      openPr({ number: 5, repo: 'firefly-lights' }),
+      openPr({ number: 1, repo: 'firefly-lights' }),
+      openPr({ number: 9, repo: 'todo-app' }),
+      openPr({ number: 10, repo: 'todo-app', state: 'closed' }), // クローズ済みは数えない
+      openPr({ number: 11, repo: 'todo-app', user: { login: 'kitta81' } }), // 人の PR は数えない
+      openPr({ number: 12, repo: 'reading-log', user: null }), // 作成者不明は数えない
+    ];
+    expect(unprocessedDependabotPrs(prs)).toEqual({
+      total: 3,
+      byRepo: [
+        { repo: 'firefly-lights', count: 2 },
+        { repo: 'todo-app', count: 1 },
+      ],
+    });
+  });
+
+  it('件数が同じリポジトリは名前順に並べる', () => {
+    const prs = [
+      openPr({ repo: 'todo-app' }),
+      openPr({ repo: 'bug-shooter' }),
+    ];
+    expect(unprocessedDependabotPrs(prs)).toEqual({
+      total: 2,
+      byRepo: [
+        { repo: 'bug-shooter', count: 1 },
+        { repo: 'todo-app', count: 1 },
+      ],
+    });
+  });
+
+  it('対象が無ければ合計 0 件を返す', () => {
+    expect(unprocessedDependabotPrs([])).toEqual({ total: 0, byRepo: [] });
   });
 });

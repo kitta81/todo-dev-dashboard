@@ -94,6 +94,17 @@ export interface GithubWorkflowRun {
   head_branch: string | null;
 }
 
+/** search API で取得した PR（Dependabot 判定用に作成者と state を保持する）。 */
+export interface OpenPrForDependabot {
+  number: number;
+  title: string;
+  html_url: string;
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  state: string;
+  user: { login: string } | null;
+}
+
 /** ダッシュボードが表示に使う、取得済みデータ一式。 */
 export interface DashboardData {
   repo: GithubRepo;
@@ -114,4 +125,9 @@ export interface DashboardData {
   metrics: MetricsEntry[];
   /** 直近のコミット（main ブランチ、最新 100 件）。ストリーク集計に使う。 */
   commits: GithubCommit[];
+  /**
+   * search API で取得した PR（Dependabot 未処理件数の集計に使う）。
+   * v3 キャッシュには無い場合があるため optional。
+   */
+  dependabotOpenPrs?: OpenPrForDependabot[];
 }
