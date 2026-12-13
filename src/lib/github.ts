@@ -8,6 +8,7 @@ import type {
   GithubRepo,
   GithubWorkflowRun,
   MetricsEntry,
+  OpenPrForDependabot,
 } from '../domain/types';
 import { recentMergedPrs } from '../domain/stats';
 
@@ -20,6 +21,16 @@ export const METRICS_HISTORY_URL =
 export const PR_DETAIL_LIMIT = 20;
 /** ストリーク集計のために取得する直近コミットの件数。 */
 export const COMMIT_HISTORY_LIMIT = 100;
+/** Dependabot 未処理 PR の集計対象リポジトリ。 */
+export const DEPENDABOT_TARGET_REPOS = [
+  'todo-app',
+  'reading-log',
+  'pomodoro-timer',
+  'firefly-lights',
+  'bug-shooter',
+  'todo-dev-dashboard',
+  'muse-showcase',
+] as const;
 export const CACHE_KEY = 'todo-dev-dashboard:cache:v3';
 /** キャッシュの有効期間（10分）。 */
 export const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -99,8 +110,41 @@ async function fetchPrDetails(pulls: GithubPull[]): Promise<GithubPullDetail[]> 
     .map((result) => result.value);
 }
 
+interface SearchIssuesResult {
+  total_count: number;
+  items: {
+    number: number;
+    title: string;
+    html_url: string;
+    state: string;
+    repository_url: string;
+    user: { login: string } | null;
+  }[];
+}
+
+/**
+ * オープン中の PR を search API で1回だけ取得する。
+ * 7リポジトリ分を1クエリにまとめ、未認証の制限（60/hour/IP）に
+ * 配慮して追加の呼び出しはこの1回に抑える。items が無ければ空配列にする。
+ */
+async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[]> {
+  const repos = DEPENDABOT_TARGET_REPOS.map((repo) => `repo:kitta81/${repo}`).join('+');
+  const result = await fetchJson<SearchIssuesResult>(
+    `/search/issues?q=author:dependabot%5Bbot%5D+type:pr+is:open+${repos}&per_page=100`,
+  );
+  const items = Array.isArray(result.items) ? result.items : [];
+  return items.map((item) => ({
+    number: item.number,
+    title: item.title,
+    html_url: item.html_url,
+    repo: item.repository_url.split('/').at(-1) ?? '',
+    state: item.state,
+    user: item.user,
+  }));
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits] =
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs] =
     await Promise.all([
       fetchJson<GithubRepo>(`/repos/${REPO}`),
       fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -113,6 +157,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
       fetchJson<GithubIssue[]>(`/repos/${REPO}/issues?state=closed&per_page=100`),
       fetchMetricsHistory(),
       fetchJson<GithubCommit[]>(`/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`),
+      fetchDependabotOpenPrs(),
     ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -126,6 +171,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     closedIssues,
     metrics,
     commits,
+    dependabotOpenPrs,
   };
 }
 

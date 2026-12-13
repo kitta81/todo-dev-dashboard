@@ -42,6 +42,31 @@ function fetchReturningDashboard() {
         ]),
       );
     }
+    if (url.includes('/search/issues') && url.includes('dependabot')) {
+      return Promise.resolve(
+        okJson({
+          total_count: 2,
+          items: [
+            {
+              number: 5,
+              title: 'build(deps): bump minor-and-patch',
+              html_url: 'https://github.com/kitta81/firefly-lights/pull/5',
+              state: 'open',
+              repository_url: 'https://api.github.com/repos/kitta81/firefly-lights',
+              user: { login: 'dependabot[bot]' },
+            },
+            {
+              number: 1,
+              title: 'build(deps-dev): bump vite',
+              html_url: 'https://github.com/kitta81/firefly-lights/pull/1',
+              state: 'open',
+              repository_url: 'https://api.github.com/repos/kitta81/firefly-lights',
+              user: { login: 'dependabot[bot]' },
+            },
+          ],
+        }),
+      );
+    }
     if (url.includes('/search/issues') && url.includes('type:pr')) {
       return Promise.resolve(okJson({ total_count: 42 }));
     }
@@ -186,6 +211,14 @@ describe('loadDashboardData', () => {
     expect(result.data.prDetails).toHaveLength(1);
     expect(result.data.prDetails[0].additions).toBe(120);
     expect(result.data.prDetails[0].review_comments).toBe(4);
+  });
+
+  it('Dependabot のオープン PR を search API から取得する', async () => {
+    vi.stubGlobal('fetch', fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.dependabotOpenPrs).toHaveLength(2);
+    expect(result.data.dependabotOpenPrs?.[0].repo).toBe('firefly-lights');
+    expect(result.data.dependabotOpenPrs?.[0].user?.login).toBe('dependabot[bot]');
   });
 
   it('metrics 履歴の取得に失敗しても全体は成功する', async () => {
