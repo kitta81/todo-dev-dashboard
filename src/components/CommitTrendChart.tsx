@@ -33,7 +33,8 @@ export default function CommitTrendChart({ days }: { days: DailyCount[] | null }
                 <Box
                   w="100%"
                   style={{
-                    height: `${Math.max(4, (day.count / max) * 100)}px`,
+                    height:
+                      day.count > 0 ? `${Math.max(4, (day.count / max) * 100)}px` : '0px',
                     backgroundColor: 'var(--mantine-color-teal-6)',
                     borderRadius: '3px 3px 0 0',
                   }}

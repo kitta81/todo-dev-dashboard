@@ -183,7 +183,7 @@ async function fetchRecentCommitDates(): Promise<string[] | undefined> {
       );
       const items = Array.isArray(result.items) ? result.items : [];
       for (const item of items) {
-        const date = item.commit?.committer?.date;
+        const date = item?.commit?.committer?.date;
         if (date) dates.push(date);
       }
       if (items.length < 100 || dates.length >= result.total_count) break;

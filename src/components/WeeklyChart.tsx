@@ -22,7 +22,8 @@ export default function WeeklyChart({ weeks }: { weeks: WeeklyCount[] }) {
               <Box
                 w="100%"
                 style={{
-                  height: `${Math.max(4, (week.count / max) * 100)}px`,
+                  height:
+                    week.count > 0 ? `${Math.max(4, (week.count / max) * 100)}px` : '0px',
                   backgroundColor: 'var(--mantine-color-blue-6)',
                   borderRadius: '3px 3px 0 0',
                 }}
