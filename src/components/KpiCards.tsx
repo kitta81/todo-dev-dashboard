@@ -14,7 +14,7 @@ import {
   prLeadTimesHours,
   unprocessedDependabotPrs,
 } from '../domain/stats';
-import { COMMIT_HISTORY_LIMIT, DEPENDABOT_TARGET_REPOS } from '../lib/github';
+import { COMMIT_HISTORY_LIMIT, TARGET_REPOS } from '../lib/github';
 import { formatDate } from '../domain/dates';
 
 function KpiCard({
@@ -93,7 +93,7 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           dependabot
             ? dependabot.total === 0
-              ? `${DEPENDABOT_TARGET_REPOS.length}リポジトリに未処理なし`
+              ? `${TARGET_REPOS.length}リポジトリに未処理なし`
               : dependabot.byRepo
                   .map((entry) => `${entry.repo} ${entry.count}件`)
                   .join('・')
