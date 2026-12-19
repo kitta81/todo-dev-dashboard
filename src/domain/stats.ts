@@ -217,34 +217,42 @@ export function latestMergedByRepo(
   prs: MergedPrSummary[],
   repos: readonly string[],
 ): RepoLatestMerge[] {
-  const latest = new Map<string, MergedPrSummary>();
+  // パース済みタイムスタンプを一緒に保持し、比較・ソートで Date.parse を繰り返さない
+  const latest = new Map<string, { pr: MergedPrSummary; timestamp: number }>();
   for (const pr of prs) {
     if (!pr.merged_at) continue;
     const merged = Date.parse(pr.merged_at);
     if (!Number.isFinite(merged)) continue;
     const current = latest.get(pr.repo);
-    if (!current || merged > Date.parse(current.merged_at as string)) {
-      latest.set(pr.repo, pr);
+    if (!current || merged > current.timestamp) {
+      latest.set(pr.repo, { pr, timestamp: merged });
     }
   }
   return repos
     .map((repo) => {
-      const pr = latest.get(repo);
+      const entry = latest.get(repo);
       return {
         repo,
-        mergedAt: pr?.merged_at ?? null,
-        htmlUrl: pr?.html_url ?? null,
-        prNumber: pr?.number ?? null,
+        mergedAt: entry?.pr.merged_at ?? null,
+        htmlUrl: entry?.pr.html_url ?? null,
+        prNumber: entry?.pr.number ?? null,
+        timestamp: entry?.timestamp ?? null,
       };
     })
     .sort((a, b) => {
-      if (a.mergedAt && b.mergedAt) {
-        return Date.parse(b.mergedAt) - Date.parse(a.mergedAt) || a.repo.localeCompare(b.repo);
+      if (a.timestamp !== null && b.timestamp !== null) {
+        return b.timestamp - a.timestamp || a.repo.localeCompare(b.repo);
       }
-      if (a.mergedAt) return -1;
-      if (b.mergedAt) return 1;
+      if (a.timestamp !== null) return -1;
+      if (b.timestamp !== null) return 1;
       return a.repo.localeCompare(b.repo);
-    });
+    })
+    .map((entry) => ({
+      repo: entry.repo,
+      mergedAt: entry.mergedAt,
+      htmlUrl: entry.htmlUrl,
+      prNumber: entry.prNumber,
+    }));
 }
 
 /** マージ済み PR を新しい順に並べる。 */
