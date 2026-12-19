@@ -11,11 +11,12 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { loadDashboardData, type LoadResult } from './lib/github';
+import { TARGET_REPOS, loadDashboardData, type LoadResult } from './lib/github';
 import {
   ciTrend,
   dailyCommitCounts,
   filterCiRuns,
+  latestMergedByRepo,
   recentMergedPrs,
   weeklyAverageLeadTime,
   weeklyMergedPrCounts,
@@ -29,6 +30,7 @@ import CiTrendChart from './components/CiTrendChart';
 import ReleaseTimeline from './components/ReleaseTimeline';
 import RecentPrList from './components/RecentPrList';
 import MetricsChart from './components/MetricsChart';
+import RepoLatestMergeList from './components/RepoLatestMergeList';
 
 type State =
   | { kind: 'loading' }
@@ -133,6 +135,13 @@ export default function App() {
               />
               <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
             </SimpleGrid>
+            <RepoLatestMergeList
+              entries={
+                state.result.data.mergedPrsByRepo
+                  ? latestMergedByRepo(state.result.data.mergedPrsByRepo, TARGET_REPOS)
+                  : null
+              }
+            />
             <MetricsChart entries={state.result.data.metrics} />
             <ReleaseTimeline releases={state.result.data.releases} />
             <RecentPrList

@@ -105,6 +105,16 @@ export interface OpenPrForDependabot {
   user: { login: string } | null;
 }
 
+/** search API で取得したマージ済み PR（リポジトリ別直近マージ日の集計に使う）。 */
+export interface MergedPrSummary {
+  number: number;
+  html_url: string;
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  /** マージ日時。search API の pull_request.merged_at。 */
+  merged_at: string | null;
+}
+
 /** ダッシュボードが表示に使う、取得済みデータ一式。 */
 export interface DashboardData {
   repo: GithubRepo;
@@ -135,4 +145,9 @@ export interface DashboardData {
    * 日別コミット数の集計に使う。取得失敗時と v3 キャッシュには無いため optional。
    */
   recentCommitDates?: string[];
+  /**
+   * 対象7リポジトリのマージ済み PR（直近100件）。
+   * リポジトリ別直近マージ日の集計に使う。取得失敗時と旧キャッシュには無いため optional。
+   */
+  mergedPrsByRepo?: MergedPrSummary[];
 }

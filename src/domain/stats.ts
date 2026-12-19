@@ -2,6 +2,7 @@ import type {
   GithubIssue,
   GithubPull,
   GithubWorkflowRun,
+  MergedPrSummary,
   OpenPrForDependabot,
 } from './types';
 
@@ -194,6 +195,56 @@ export function unprocessedDependabotPrs(
     total: byRepo.reduce((sum, entry) => sum + entry.count, 0),
     byRepo,
   };
+}
+
+export interface RepoLatestMerge {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  /** 直近のマージ日時。取得範囲にマージ済み PR が無ければ null。 */
+  mergedAt: string | null;
+  /** 直近マージ PR の URL。mergedAt が null のときは null。 */
+  htmlUrl: string | null;
+  /** 直近マージ PR の番号。mergedAt が null のときは null。 */
+  prNumber: number | null;
+}
+
+/**
+ * リポジトリごとに直近のマージ日時を求める。
+ * repos の全リポジトリを返し、マージ日が新しい順（該当なしは最後、
+ * 同日・該当なし同士は名前順）に並べる。無効なマージ日時は無視する。
+ */
+export function latestMergedByRepo(
+  prs: MergedPrSummary[],
+  repos: readonly string[],
+): RepoLatestMerge[] {
+  const latest = new Map<string, MergedPrSummary>();
+  for (const pr of prs) {
+    if (!pr.merged_at) continue;
+    const merged = Date.parse(pr.merged_at);
+    if (!Number.isFinite(merged)) continue;
+    const current = latest.get(pr.repo);
+    if (!current || merged > Date.parse(current.merged_at as string)) {
+      latest.set(pr.repo, pr);
+    }
+  }
+  return repos
+    .map((repo) => {
+      const pr = latest.get(repo);
+      return {
+        repo,
+        mergedAt: pr?.merged_at ?? null,
+        htmlUrl: pr?.html_url ?? null,
+        prNumber: pr?.number ?? null,
+      };
+    })
+    .sort((a, b) => {
+      if (a.mergedAt && b.mergedAt) {
+        return Date.parse(b.mergedAt) - Date.parse(a.mergedAt) || a.repo.localeCompare(b.repo);
+      }
+      if (a.mergedAt) return -1;
+      if (b.mergedAt) return 1;
+      return a.repo.localeCompare(b.repo);
+    });
 }
 
 /** マージ済み PR を新しい順に並べる。 */

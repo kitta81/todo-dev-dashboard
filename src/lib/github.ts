@@ -7,6 +7,7 @@ import type {
   GithubRelease,
   GithubRepo,
   GithubWorkflowRun,
+  MergedPrSummary,
   MetricsEntry,
   OpenPrForDependabot,
 } from '../domain/types';
@@ -194,8 +195,44 @@ async function fetchRecentCommitDates(): Promise<string[] | undefined> {
   }
 }
 
+interface SearchMergedPrsResult {
+  total_count: number;
+  items: {
+    number: number;
+    html_url: string;
+    repository_url: string;
+    pull_request?: { merged_at: string | null } | null;
+  }[];
+}
+
+/**
+ * 対象リポジトリのマージ済み PR（直近100件）を search API で1回だけ取得する。
+ * Dependabot・直近コミット取得と同じく、未認証の制限（60/hour/IP）に
+ * 配慮して7リポジトリ分を1クエリにまとめる。更新日時の新しい順に取るため、
+ * 直近100件に入らないリポジトリは「該当なし」として表示される。
+ * 失敗時は undefined を返し、ダッシュボード全体の読み込みを落とさない。
+ */
+async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
+  try {
+    const [owner] = REPO.split('/');
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const result = await fetchJson<SearchMergedPrsResult>(
+      `/search/issues?q=type:pr+is:merged+${repos}&sort=updated&order=desc&per_page=100`,
+    );
+    const items = Array.isArray(result.items) ? result.items : [];
+    return items.map((item) => ({
+      number: item.number,
+      html_url: item.html_url,
+      repo: item.repository_url.split('/').at(-1) ?? '',
+      merged_at: item.pull_request?.merged_at ?? null,
+    }));
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates] =
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates, mergedPrsByRepo] =
     await Promise.all([
       fetchJson<GithubRepo>(`/repos/${REPO}`),
       fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -210,6 +247,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
       fetchJson<GithubCommit[]>(`/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`),
       fetchDependabotOpenPrs(),
       fetchRecentCommitDates(),
+      fetchMergedPrsByRepo(),
     ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -225,6 +263,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     commits,
     dependabotOpenPrs,
     recentCommitDates,
+    mergedPrsByRepo,
   };
 }
 

@@ -60,6 +60,21 @@ function stubFetch() {
           }),
         );
       }
+      if (url.includes('/search/issues') && url.includes('sort=updated')) {
+        return Promise.resolve(
+          okJson({
+            total_count: 1,
+            items: [
+              {
+                number: 126,
+                html_url: 'https://github.com/kitta81/todo-app/pull/126',
+                repository_url: 'https://api.github.com/repos/kitta81/todo-app',
+                pull_request: { merged_at: '2026-12-03T01:00:00Z' },
+              },
+            ],
+          }),
+        );
+      }
       if (url.includes('/search/issues') && url.includes('type:pr')) {
         return Promise.resolve(okJson({ total_count: 130 }));
       }
@@ -226,6 +241,11 @@ describe('App', () => {
     expect(screen.getByText('firefly-lights 2件')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText('2日')).toHaveLength(2);
+    // リポジトリ別の直近マージ日（対象7件、該当なしは「—」）
+    expect(screen.getByText('リポジトリ別の直近マージ日')).toBeInTheDocument();
+    expect(screen.getByText('todo-app')).toBeInTheDocument();
+    expect(screen.getByText('muse-showcase')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(6);
     // 直近7日間のコミット数グラフ
     expect(screen.getByText('直近7日間のコミット数')).toBeInTheDocument();
   });
