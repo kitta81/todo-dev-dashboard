@@ -12,6 +12,7 @@ import {
   formatLeadTime,
   formatPercent,
   issueCloseStats,
+  latestMergedByRepo,
   mergedPrsThisWeek,
   prLeadTimesHours,
   recentMergedPrs,
@@ -19,7 +20,13 @@ import {
   weeklyAverageLeadTime,
   weeklyMergedPrCounts,
 } from './stats';
-import type { GithubIssue, GithubPull, GithubWorkflowRun, OpenPrForDependabot } from './types';
+import type {
+  GithubIssue,
+  GithubPull,
+  GithubWorkflowRun,
+  MergedPrSummary,
+  OpenPrForDependabot,
+} from './types';
 
 function run(partial: Partial<GithubWorkflowRun>): GithubWorkflowRun {
   return {
@@ -490,5 +497,65 @@ describe('unprocessedDependabotPrs', () => {
 
   it('対象が無ければ合計 0 件を返す', () => {
     expect(unprocessedDependabotPrs([])).toEqual({ total: 0, byRepo: [] });
+  });
+});
+
+describe('latestMergedByRepo', () => {
+  function mergedPr(partial: Partial<MergedPrSummary>): MergedPrSummary {
+    return {
+      number: 1,
+      html_url: 'https://example.com/pr/1',
+      repo: 'todo-app',
+      merged_at: '2026-12-01T00:00:00Z',
+      ...partial,
+    };
+  }
+
+  it('リポジトリごとに最新のマージ日を取り、新しい順に並べる', () => {
+    const prs = [
+      mergedPr({ repo: 'todo-app', number: 1, merged_at: '2026-12-01T00:00:00Z' }),
+      mergedPr({
+        repo: 'todo-app',
+        number: 2,
+        html_url: 'https://example.com/pr/2',
+        merged_at: '2026-12-10T00:00:00Z',
+      }),
+      mergedPr({ repo: 'omikuji', number: 3, merged_at: '2026-12-15T00:00:00Z' }),
+    ];
+    expect(latestMergedByRepo(prs, ['todo-app', 'omikuji', 'reading-log'])).toEqual([
+      {
+        repo: 'omikuji',
+        mergedAt: '2026-12-15T00:00:00Z',
+        htmlUrl: 'https://example.com/pr/1',
+        prNumber: 3,
+      },
+      {
+        repo: 'todo-app',
+        mergedAt: '2026-12-10T00:00:00Z',
+        htmlUrl: 'https://example.com/pr/2',
+        prNumber: 2,
+      },
+      { repo: 'reading-log', mergedAt: null, htmlUrl: null, prNumber: null },
+    ]);
+  });
+
+  it('未マージ・無効な日付は無視し、対象外リポジトリは返さない', () => {
+    const prs = [
+      mergedPr({ repo: 'todo-app', merged_at: null }),
+      mergedPr({ repo: 'todo-app', merged_at: 'not-a-date' }),
+      mergedPr({ repo: 'other-repo', merged_at: '2026-12-20T00:00:00Z' }),
+    ];
+    expect(latestMergedByRepo(prs, ['todo-app'])).toEqual([
+      { repo: 'todo-app', mergedAt: null, htmlUrl: null, prNumber: null },
+    ]);
+  });
+
+  it('同日・該当なし同士は名前順に並べる', () => {
+    const prs = [
+      mergedPr({ repo: 'b-repo', merged_at: '2026-12-10T00:00:00Z' }),
+      mergedPr({ repo: 'a-repo', merged_at: '2026-12-10T00:00:00Z' }),
+    ];
+    const result = latestMergedByRepo(prs, ['z-repo', 'b-repo', 'y-repo', 'a-repo']);
+    expect(result.map((entry) => entry.repo)).toEqual(['a-repo', 'b-repo', 'y-repo', 'z-repo']);
   });
 });

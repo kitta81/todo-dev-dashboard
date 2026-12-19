@@ -67,6 +67,27 @@ function fetchReturningDashboard() {
         }),
       );
     }
+    if (url.includes('/search/issues') && url.includes('sort=updated')) {
+      return Promise.resolve(
+        okJson({
+          total_count: 2,
+          items: [
+            {
+              number: 9,
+              html_url: 'https://github.com/kitta81/todo-app/pull/9',
+              repository_url: 'https://api.github.com/repos/kitta81/todo-app',
+              pull_request: { merged_at: '2026-12-19T00:00:00Z' },
+            },
+            {
+              number: 3,
+              html_url: 'https://github.com/kitta81/reading-log/pull/3',
+              repository_url: 'https://api.github.com/repos/kitta81/reading-log',
+              pull_request: { merged_at: null },
+            },
+          ],
+        }),
+      );
+    }
     if (url.includes('/search/issues') && url.includes('type:pr')) {
       return Promise.resolve(okJson({ total_count: 42 }));
     }
@@ -307,6 +328,39 @@ describe('loadDashboardData', () => {
     );
     const result = await loadDashboardData();
     expect(result.data.recentCommitDates).toBeUndefined();
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+  it('マージ済み PR を search API から取得する', async () => {
+    vi.stubGlobal('fetch', fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.mergedPrsByRepo).toEqual([
+      {
+        number: 9,
+        html_url: 'https://github.com/kitta81/todo-app/pull/9',
+        repo: 'todo-app',
+        merged_at: '2026-12-19T00:00:00Z',
+      },
+      {
+        number: 3,
+        html_url: 'https://github.com/kitta81/reading-log/pull/3',
+        repo: 'reading-log',
+        merged_at: null,
+      },
+    ]);
+  });
+
+  it('マージ済み PR 検索の失敗時は undefined になり、全体の表示は継続する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.includes('sort=updated')
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.mergedPrsByRepo).toBeUndefined();
     expect(result.data.mergedPrTotal).toBe(42);
   });
 });
