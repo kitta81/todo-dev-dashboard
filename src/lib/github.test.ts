@@ -283,13 +283,15 @@ describe('loadDashboardData', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((url: string) =>
-        url.includes('is:open')
+        url.includes('is:open') && !url.includes('dependabot')
           ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
           : base(url),
       ),
     );
     const result = await loadDashboardData();
     expect(result.data.openPrTotal).toBeUndefined();
+    // Dependabot 取得は巻き込まれていない
+    expect(result.data.dependabotOpenPrs).toHaveLength(2);
     expect(result.data.mergedPrTotal).toBe(42);
   });
 
