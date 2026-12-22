@@ -231,8 +231,26 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
   }
 }
 
+/**
+ * 対象リポジトリのオープン中 PR 総数を search API で1回だけ取得する
+ * （per_page=1 で total_count だけ使う）。失敗時は undefined を返し、
+ * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
+ */
+async function fetchOpenPrTotal(): Promise<number | undefined> {
+  try {
+    const [owner] = REPO.split('/');
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const result = await fetchJson<SearchResult>(
+      `/search/issues?q=type:pr+is:open+${repos}&per_page=1`,
+    );
+    return typeof result.total_count === 'number' ? result.total_count : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates, mergedPrsByRepo] =
+  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates, mergedPrsByRepo, openPrTotal] =
     await Promise.all([
       fetchJson<GithubRepo>(`/repos/${REPO}`),
       fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -248,6 +266,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
       fetchDependabotOpenPrs(),
       fetchRecentCommitDates(),
       fetchMergedPrsByRepo(),
+      fetchOpenPrTotal(),
     ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -264,6 +283,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     dependabotOpenPrs,
     recentCommitDates,
     mergedPrsByRepo,
+    openPrTotal,
   };
 }
 
