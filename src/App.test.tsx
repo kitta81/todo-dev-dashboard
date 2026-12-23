@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import App from "./App";
+import { TARGET_REPOS } from "./lib/github";
 
 function okJson(body: unknown): Response {
   return {
@@ -272,11 +273,15 @@ describe("App", () => {
     expect(screen.getByText("2件")).toBeInTheDocument();
     expect(screen.getByText("firefly-lights 2件")).toBeInTheDocument();
     // オープン PR 総数 KPI（モックの search API total_count は 7）
-    expect(screen.getByText("オープン PR 総数")).toBeInTheDocument();
-    expect(screen.getByText("7件")).toBeInTheDocument();
+    // 他カードと値が重なっても壊れないよう、カード要素の中で確認する
+    expect(screen.getByText("オープン PR 総数").parentElement).toHaveTextContent("7件");
     // オープン Issue 総数 KPI（モックの search API total_count は 11）
     expect(screen.getByText("オープン Issue 総数")).toBeInTheDocument();
     expect(screen.getByText("11件")).toBeInTheDocument();
+    // リポジトリ総数 KPI（集計対象リポジトリ数。値の偶然の一致に依存しない）
+    expect(screen.getByText("リポジトリ総数").parentElement).toHaveTextContent(
+      `${TARGET_REPOS.length}件`,
+    );
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText("2日")).toHaveLength(2);
     // リポジトリ別の直近マージ日（対象7件、該当なしは「—」）

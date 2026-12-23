@@ -119,6 +119,11 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         }
       />
       <KpiCard
+        label="リポジトリ総数"
+        value={`${TARGET_REPOS.length}件`}
+        sub="集計対象リポジトリ"
+      />
+      <KpiCard
         label="クローズ済み Issue 数"
         value={`${data.closedIssueTotal}`}
         sub="search API 集計"
