@@ -10,29 +10,29 @@ import type {
   MergedPrSummary,
   MetricsEntry,
   OpenPrForDependabot,
-} from '../domain/types';
-import { recentMergedPrs } from '../domain/stats';
+} from "../domain/types";
+import { recentMergedPrs } from "../domain/stats";
 
-const API_BASE = 'https://api.github.com';
-const REPO = 'kitta81/todo-app';
+const API_BASE = "https://api.github.com";
+const REPO = "kitta81/todo-app";
 /** TODOアプリ側 CI が蓄積するテスト／カバレッジ履歴（metrics ブランチ）。 */
 export const METRICS_HISTORY_URL =
-  'https://raw.githubusercontent.com/kitta81/todo-app/metrics/metrics/history.json';
+  "https://raw.githubusercontent.com/kitta81/todo-app/metrics/metrics/history.json";
 /** PR 詳細を取得する直近マージ済み PR の件数。 */
 export const PR_DETAIL_LIMIT = 20;
 /** ストリーク集計のために取得する直近コミットの件数。 */
 export const COMMIT_HISTORY_LIMIT = 100;
 /** Dependabot 未処理 PR と直近コミットの集計対象リポジトリ。 */
 export const TARGET_REPOS = [
-  'todo-app',
-  'reading-log',
-  'pomodoro-timer',
-  'firefly-lights',
-  'bug-shooter',
-  'todo-dev-dashboard',
-  'muse-showcase',
+  "todo-app",
+  "reading-log",
+  "pomodoro-timer",
+  "firefly-lights",
+  "bug-shooter",
+  "todo-dev-dashboard",
+  "muse-showcase",
 ] as const;
-export const CACHE_KEY = 'todo-dev-dashboard:cache:v3';
+export const CACHE_KEY = "todo-dev-dashboard:cache:v3";
 /** キャッシュの有効期間（10分）。 */
 export const CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -54,7 +54,7 @@ function readCache(): CacheEntry | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CacheEntry;
-    if (typeof parsed.fetchedAt !== 'number' || !parsed.data) return null;
+    if (typeof parsed.fetchedAt !== "number" || !parsed.data) return null;
     return parsed;
   } catch {
     return null;
@@ -71,7 +71,7 @@ function writeCache(entry: CacheEntry): void {
 
 async function fetchJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`, {
-    headers: { Accept: 'application/vnd.github+json' },
+    headers: { Accept: "application/vnd.github+json" },
   });
   if (!response.ok) {
     throw new Error(`GitHub API ${path} が ${response.status} を返しました`);
@@ -99,14 +99,19 @@ async function fetchMetricsHistory(): Promise<MetricsEntry[]> {
  * 直近のマージ済み PR の詳細（変更行数・ファイル数・レビューコメント数）を取得する。
  * 1件の失敗で全体を落とさないよう、成功した分だけを返す。
  */
-async function fetchPrDetails(pulls: GithubPull[]): Promise<GithubPullDetail[]> {
+async function fetchPrDetails(
+  pulls: GithubPull[],
+): Promise<GithubPullDetail[]> {
   const targets = recentMergedPrs(pulls, PR_DETAIL_LIMIT);
   const results = await Promise.allSettled(
-    targets.map((pull) => fetchJson<GithubPullDetail>(`/repos/${REPO}/pulls/${pull.number}`)),
+    targets.map((pull) =>
+      fetchJson<GithubPullDetail>(`/repos/${REPO}/pulls/${pull.number}`),
+    ),
   );
   return results
     .filter(
-      (result): result is PromiseFulfilledResult<GithubPullDetail> => result.status === 'fulfilled',
+      (result): result is PromiseFulfilledResult<GithubPullDetail> =>
+        result.status === "fulfilled",
     )
     .map((result) => result.value);
 }
@@ -130,10 +135,12 @@ interface SearchIssuesResult {
  * Search API は未認証時の制限が厳しいため、失敗時は undefined を返し、
  * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
  */
-async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[] | undefined> {
+async function fetchDependabotOpenPrs(): Promise<
+  OpenPrForDependabot[] | undefined
+> {
   try {
-    const [owner] = REPO.split('/');
-    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const [owner] = REPO.split("/");
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
     const result = await fetchJson<SearchIssuesResult>(
       `/search/issues?q=author:dependabot%5Bbot%5D+type:pr+is:open+${repos}&per_page=100`,
     );
@@ -142,7 +149,7 @@ async function fetchDependabotOpenPrs(): Promise<OpenPrForDependabot[] | undefin
       number: item.number,
       title: item.title,
       html_url: item.html_url,
-      repo: item.repository_url.split('/').at(-1) ?? '',
+      repo: item.repository_url.split("/").at(-1) ?? "",
       state: item.state,
       user: item.user,
     }));
@@ -173,9 +180,11 @@ export const COMMIT_SEARCH_MAX_PAGES = 3;
  */
 async function fetchRecentCommitDates(): Promise<string[] | undefined> {
   try {
-    const [owner] = REPO.split('/');
-    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
-    const since = new Date(Date.now() - 8 * 86_400_000).toISOString().slice(0, 10);
+    const [owner] = REPO.split("/");
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
+    const since = new Date(Date.now() - 8 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
     const dates: string[] = [];
     for (let page = 1; page <= COMMIT_SEARCH_MAX_PAGES; page++) {
       const result = await fetchJson<SearchCommitsResult>(
@@ -214,8 +223,8 @@ interface SearchMergedPrsResult {
  */
 async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
   try {
-    const [owner] = REPO.split('/');
-    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const [owner] = REPO.split("/");
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
     const result = await fetchJson<SearchMergedPrsResult>(
       `/search/issues?q=type:pr+is:merged+${repos}&sort=updated&order=desc&per_page=100`,
     );
@@ -223,7 +232,7 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
     return items.map((item) => ({
       number: item.number,
       html_url: item.html_url,
-      repo: item.repository_url.split('/').at(-1) ?? '',
+      repo: item.repository_url.split("/").at(-1) ?? "",
       merged_at: item.pull_request?.merged_at ?? null,
     }));
   } catch {
@@ -236,39 +245,63 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
  * （per_page=1 で total_count だけ使う）。失敗時は undefined を返し、
  * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
  */
-async function fetchOpenTotal(kind: 'pr' | 'issue'): Promise<number | undefined> {
+async function fetchOpenTotal(
+  kind: "pr" | "issue",
+): Promise<number | undefined> {
   try {
-    const [owner] = REPO.split('/');
-    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join('+');
+    const [owner] = REPO.split("/");
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
     const result = await fetchJson<SearchResult>(
       `/search/issues?q=type:${kind}+is:open+${repos}&per_page=1`,
     );
-    return typeof result.total_count === 'number' ? result.total_count : undefined;
+    return typeof result.total_count === "number"
+      ? result.total_count
+      : undefined;
   } catch {
     return undefined;
   }
 }
 
 async function fetchDashboardData(): Promise<DashboardData> {
-  const [repo, releases, pulls, runs, mergedSearch, closedIssueSearch, closedIssues, metrics, commits, dependabotOpenPrs, recentCommitDates, mergedPrsByRepo, openPrTotal, openIssueTotal] =
-    await Promise.all([
-      fetchJson<GithubRepo>(`/repos/${REPO}`),
-      fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
-      fetchJson<GithubPull[]>(`/repos/${REPO}/pulls?state=closed&per_page=100`),
-      fetchJson<{ workflow_runs: GithubWorkflowRun[] }>(
-        `/repos/${REPO}/actions/runs?per_page=100`,
-      ),
-      fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:pr+is:merged&per_page=1`),
-      fetchJson<SearchResult>(`/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`),
-      fetchJson<GithubIssue[]>(`/repos/${REPO}/issues?state=closed&per_page=100`),
-      fetchMetricsHistory(),
-      fetchJson<GithubCommit[]>(`/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`),
-      fetchDependabotOpenPrs(),
-      fetchRecentCommitDates(),
-      fetchMergedPrsByRepo(),
-      fetchOpenTotal('pr'),
-      fetchOpenTotal('issue'),
-    ]);
+  const [
+    repo,
+    releases,
+    pulls,
+    runs,
+    mergedSearch,
+    closedIssueSearch,
+    closedIssues,
+    metrics,
+    commits,
+    dependabotOpenPrs,
+    recentCommitDates,
+    mergedPrsByRepo,
+    openPrTotal,
+    openIssueTotal,
+  ] = await Promise.all([
+    fetchJson<GithubRepo>(`/repos/${REPO}`),
+    fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
+    fetchJson<GithubPull[]>(`/repos/${REPO}/pulls?state=closed&per_page=100`),
+    fetchJson<{ workflow_runs: GithubWorkflowRun[] }>(
+      `/repos/${REPO}/actions/runs?per_page=100`,
+    ),
+    fetchJson<SearchResult>(
+      `/search/issues?q=repo:${REPO}+type:pr+is:merged&per_page=1`,
+    ),
+    fetchJson<SearchResult>(
+      `/search/issues?q=repo:${REPO}+type:issue+is:closed&per_page=1`,
+    ),
+    fetchJson<GithubIssue[]>(`/repos/${REPO}/issues?state=closed&per_page=100`),
+    fetchMetricsHistory(),
+    fetchJson<GithubCommit[]>(
+      `/repos/${REPO}/commits?per_page=${COMMIT_HISTORY_LIMIT}`,
+    ),
+    fetchDependabotOpenPrs(),
+    fetchRecentCommitDates(),
+    fetchMergedPrsByRepo(),
+    fetchOpenTotal("pr"),
+    fetchOpenTotal("issue"),
+  ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
     repo,
