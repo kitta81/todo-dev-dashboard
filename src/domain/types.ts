@@ -146,6 +146,11 @@ export interface DashboardData {
    */
   openPrTotal?: number;
   /**
+   * 対象7リポジトリのオープン中 Issue 総数（search API の total_count）。
+   * 取得失敗時と旧キャッシュには無いため optional。
+   */
+  openIssueTotal?: number;
+  /**
    * 対象7リポジトリの直近コミットの日時（committer date、ISO 文字列）。
    * 日別コミット数の集計に使う。取得失敗時と v3 キャッシュには無いため optional。
    */

@@ -88,6 +88,9 @@ function fetchReturningDashboard() {
         }),
       );
     }
+    if (url.includes('/search/issues') && url.includes('type:issue') && url.includes('is:open')) {
+      return Promise.resolve(okJson({ total_count: 9 }));
+    }
     if (url.includes('/search/issues') && url.includes('is:open')) {
       return Promise.resolve(okJson({ total_count: 5 }));
     }
@@ -292,6 +295,29 @@ describe('loadDashboardData', () => {
     expect(result.data.openPrTotal).toBeUndefined();
     // Dependabot 取得は巻き込まれていない
     expect(result.data.dependabotOpenPrs).toHaveLength(2);
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+
+  it('オープン Issue 総数を search API から取得する', async () => {
+    vi.stubGlobal('fetch', fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.openIssueTotal).toBe(9);
+  });
+
+  it('オープン Issue 総数の取得失敗時は undefined になり、全体の表示は継続する', async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.includes('type:issue') && url.includes('is:open')
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.openIssueTotal).toBeUndefined();
+    // オープン PR 総数の取得は巻き込まれていない
+    expect(result.data.openPrTotal).toBe(5);
     expect(result.data.mergedPrTotal).toBe(42);
   });
 

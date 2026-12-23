@@ -75,6 +75,13 @@ function stubFetch() {
           }),
         );
       }
+      if (
+        url.includes('/search/issues') &&
+        url.includes('type:issue') &&
+        url.includes('is:open')
+      ) {
+        return Promise.resolve(okJson({ total_count: 11 }));
+      }
       if (url.includes('/search/issues') && url.includes('is:open')) {
         return Promise.resolve(okJson({ total_count: 7 }));
       }
@@ -245,6 +252,9 @@ describe('App', () => {
     // オープン PR 総数 KPI（モックの search API total_count は 7）
     expect(screen.getByText('オープン PR 総数')).toBeInTheDocument();
     expect(screen.getByText('7件')).toBeInTheDocument();
+    // オープン Issue 総数 KPI（モックの search API total_count は 11）
+    expect(screen.getByText('オープン Issue 総数')).toBeInTheDocument();
+    expect(screen.getByText('11件')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText('2日')).toHaveLength(2);
     // リポジトリ別の直近マージ日（対象7件、該当なしは「—」）

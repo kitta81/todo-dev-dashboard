@@ -110,6 +110,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         }
       />
       <KpiCard
+        label="オープン Issue 総数"
+        value={data.openIssueTotal !== undefined ? `${data.openIssueTotal}件` : '-'}
+        sub={
+          data.openIssueTotal !== undefined
+            ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
         label="クローズ済み Issue 数"
         value={`${data.closedIssueTotal}`}
         sub="search API 集計"
