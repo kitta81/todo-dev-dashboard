@@ -273,10 +273,12 @@ describe("App", () => {
     expect(screen.getByText("firefly-lights 2件")).toBeInTheDocument();
     // オープン PR 総数 KPI（モックの search API total_count は 7）
     expect(screen.getByText("オープン PR 総数")).toBeInTheDocument();
-    expect(screen.getByText("7件")).toBeInTheDocument();
+    expect(screen.getAllByText("7件")).toHaveLength(2); // オープンPR総数とリポジトリ総数
     // オープン Issue 総数 KPI（モックの search API total_count は 11）
     expect(screen.getByText("オープン Issue 総数")).toBeInTheDocument();
     expect(screen.getByText("11件")).toBeInTheDocument();
+    // リポジトリ総数 KPI（集計対象は7リポジトリ。オープン PR 総数の7件と重なる）
+    expect(screen.getByText('リポジトリ総数')).toBeInTheDocument();
     // 「2日」は Issue 平均クローズ日数カードと重なるため件数で確認する
     expect(screen.getAllByText("2日")).toHaveLength(2);
     // リポジトリ別の直近マージ日（対象7件、該当なしは「—」）
