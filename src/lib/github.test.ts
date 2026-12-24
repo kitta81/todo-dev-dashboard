@@ -111,7 +111,30 @@ function fetchReturningDashboard() {
       url.includes("type:pr") &&
       url.includes("is:open")
     ) {
-      return Promise.resolve(okJson({ total_count: 5 }));
+      return Promise.resolve(
+        okJson({
+          total_count: 5,
+          items: [
+            {
+              number: 11,
+              title: "feat: x",
+              html_url: "https://github.com/kitta81/todo-app/pull/11",
+              state: "open",
+              repository_url: "https://api.github.com/repos/kitta81/todo-app",
+              user: { login: "kitta81-muse" },
+            },
+            {
+              number: 12,
+              title: "feat: y",
+              html_url: "https://github.com/kitta81/bug-shooter/pull/12",
+              state: "open",
+              repository_url:
+                "https://api.github.com/repos/kitta81/bug-shooter",
+              user: { login: "kitta81-muse" },
+            },
+          ],
+        }),
+      );
     }
     if (url.includes("/search/issues") && url.includes("type:pr")) {
       return Promise.resolve(okJson({ total_count: 42 }));
@@ -315,6 +338,11 @@ describe("loadDashboardData", () => {
     vi.stubGlobal("fetch", fetchReturningDashboard());
     const result = await loadDashboardData();
     expect(result.data.openPrTotal).toBe(5);
+    // ランキング用にリポジトリ別の内訳も同じ取得で得る
+    expect(result.data.openPrsByRepo).toEqual([
+      { repo: "todo-app", state: "open" },
+      { repo: "bug-shooter", state: "open" },
+    ]);
   });
 
   it("オープン PR 総数の取得失敗時は undefined になり、全体の表示は継続する", async () => {
@@ -335,6 +363,7 @@ describe("loadDashboardData", () => {
     );
     const result = await loadDashboardData();
     expect(result.data.openPrTotal).toBeUndefined();
+    expect(result.data.openPrsByRepo).toBeUndefined();
     // Dependabot 取得は巻き込まれていない
     expect(result.data.dependabotOpenPrs).toHaveLength(2);
     expect(result.data.mergedPrTotal).toBe(42);

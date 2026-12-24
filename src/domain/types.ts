@@ -116,6 +116,13 @@ export interface MergedPrSummary {
 }
 
 /** ダッシュボードが表示に使う、取得済みデータ一式。 */
+/** search API で取得したオープン中 PR（リポジトリ別件数の集計に使う）。 */
+export interface OpenPrSummary {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  state: string;
+}
+
 export interface DashboardData {
   repo: GithubRepo;
   releases: GithubRelease[];
@@ -160,4 +167,10 @@ export interface DashboardData {
    * リポジトリ別直近マージ日の集計に使う。取得失敗時と旧キャッシュには無いため optional。
    */
   mergedPrsByRepo?: MergedPrSummary[];
+  /**
+   * 対象7リポジトリのオープン中 PR（search API の items、最大100件）。
+   * リポジトリ別オープンPR数ランキングの集計に使う。
+   * 取得失敗時と旧キャッシュには無いため optional。
+   */
+  openPrsByRepo?: OpenPrSummary[];
 }

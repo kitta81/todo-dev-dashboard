@@ -17,6 +17,7 @@ import {
   dailyCommitCounts,
   filterCiRuns,
   latestMergedByRepo,
+  openPrRanking,
   recentMergedPrs,
   weeklyAverageLeadTime,
   weeklyMergedPrCounts,
@@ -31,6 +32,7 @@ import ReleaseTimeline from './components/ReleaseTimeline';
 import RecentPrList from './components/RecentPrList';
 import MetricsChart from './components/MetricsChart';
 import RepoLatestMergeList from './components/RepoLatestMergeList';
+import RepoOpenPrRanking from './components/RepoOpenPrRanking';
 
 type State =
   | { kind: 'loading' }
@@ -135,13 +137,22 @@ export default function App() {
               />
               <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
             </SimpleGrid>
-            <RepoLatestMergeList
-              entries={
-                state.result.data.mergedPrsByRepo
-                  ? latestMergedByRepo(state.result.data.mergedPrsByRepo, TARGET_REPOS)
-                  : null
-              }
-            />
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
+              <RepoLatestMergeList
+                entries={
+                  state.result.data.mergedPrsByRepo
+                    ? latestMergedByRepo(state.result.data.mergedPrsByRepo, TARGET_REPOS)
+                    : null
+                }
+              />
+              <RepoOpenPrRanking
+                entries={
+                  state.result.data.openPrsByRepo
+                    ? openPrRanking(state.result.data.openPrsByRepo, TARGET_REPOS)
+                    : null
+                }
+              />
+            </SimpleGrid>
             <MetricsChart entries={state.result.data.metrics} />
             <ReleaseTimeline releases={state.result.data.releases} />
             <RecentPrList

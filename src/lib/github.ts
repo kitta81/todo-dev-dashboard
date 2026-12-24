@@ -10,6 +10,7 @@ import type {
   MergedPrSummary,
   MetricsEntry,
   OpenPrForDependabot,
+  OpenPrSummary,
 } from "../domain/types";
 import { recentMergedPrs } from "../domain/stats";
 
@@ -241,7 +242,7 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
 }
 
 /**
- * 対象リポジトリのオープン中 PR / Issue 総数を search API で1回だけ取得する
+ * 対象リポジトリのオープン中 Issue 総数を search API で1回だけ取得する
  * （per_page=1 で total_count だけ使う）。失敗時は undefined を返し、
  * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
  */
@@ -262,6 +263,40 @@ async function fetchOpenTotal(
   }
 }
 
+
+interface OpenPrsResult {
+  total: number;
+  prs: OpenPrSummary[];
+}
+
+/**
+ * 対象リポジトリのオープン中 PR を search API で1回だけ取得する。
+ * total_count（総数カード）と items（リポジトリ別ランキング）の両方に使い、
+ * 追加の呼び出しはしない。items は最大100件のため、総数がそれを超えると
+ * ランキングは取得できた範囲の集計になる。失敗時は undefined を返し、
+ * ダッシュボード全体の読み込みを落とさない。
+ */
+async function fetchOpenPrs(): Promise<OpenPrsResult | undefined> {
+  try {
+    const [owner] = REPO.split("/");
+    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
+    const result = await fetchJson<SearchIssuesResult>(
+      `/search/issues?q=type:pr+is:open+${repos}&per_page=100`,
+    );
+    if (typeof result.total_count !== "number") return undefined;
+    const items = Array.isArray(result.items) ? result.items : [];
+    return {
+      total: result.total_count,
+      prs: items.map((item) => ({
+        repo: item.repository_url.split("/").at(-1) ?? "",
+        state: item.state,
+      })),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 async function fetchDashboardData(): Promise<DashboardData> {
   const [
     repo,
@@ -276,7 +311,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     dependabotOpenPrs,
     recentCommitDates,
     mergedPrsByRepo,
-    openPrTotal,
+    openPrs,
     openIssueTotal,
   ] = await Promise.all([
     fetchJson<GithubRepo>(`/repos/${REPO}`),
@@ -299,7 +334,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     fetchDependabotOpenPrs(),
     fetchRecentCommitDates(),
     fetchMergedPrsByRepo(),
-    fetchOpenTotal("pr"),
+    fetchOpenPrs(),
     fetchOpenTotal("issue"),
   ]);
   const prDetails = await fetchPrDetails(pulls);
@@ -317,8 +352,9 @@ async function fetchDashboardData(): Promise<DashboardData> {
     dependabotOpenPrs,
     recentCommitDates,
     mergedPrsByRepo,
-    openPrTotal,
+    openPrTotal: openPrs?.total,
     openIssueTotal,
+    openPrsByRepo: openPrs?.prs,
   };
 }
 
