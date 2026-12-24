@@ -4,6 +4,7 @@ import type {
   GithubWorkflowRun,
   MergedPrSummary,
   OpenPrForDependabot,
+  OpenPrSummary,
 } from './types';
 
 /** 対象ワークフローの表示名（todo-app の .github/workflows/ci.yml の name）。 */
@@ -479,4 +480,40 @@ export function formatLeadTime(hours: number | null): string {
 export function formatDays(days: number | null): string {
   if (days === null || !Number.isFinite(days)) return '-';
   return `${Number(days.toFixed(1))}日`;
+}
+
+export interface RepoOpenPrRanking {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  /** オープン中 PR の件数。 */
+  count: number;
+  /** 順位（同件数は同順位、次は件数分飛ばす）。 */
+  rank: number;
+}
+
+/**
+ * リポジトリ別オープン PR 数のランキングを作る。
+ * repos の全リポジトリを返し（0 件も含む）、件数降順・同件数は名前順に並べる。
+ * 対象外リポジトリや open でない PR は数えない。
+ */
+export function openPrRanking(
+  prs: OpenPrSummary[],
+  repos: readonly string[],
+): RepoOpenPrRanking[] {
+  const counts = new Map<string, number>(repos.map((repo) => [repo, 0]));
+  for (const pr of prs) {
+    if (pr.state !== 'open') continue;
+    const current = counts.get(pr.repo);
+    if (current !== undefined) counts.set(pr.repo, current + 1);
+  }
+  const sorted = [...counts.entries()]
+    .map(([repo, count]) => ({ repo, count }))
+    .sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo));
+  let rank = 1;
+  return sorted.map((entry, index) => {
+    if (index > 0 && entry.count !== sorted[index - 1].count) {
+      rank = index + 1;
+    }
+    return { ...entry, rank };
+  });
 }
