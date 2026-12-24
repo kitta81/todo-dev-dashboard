@@ -19,10 +19,10 @@ export default function RepoOpenPrRanking({ entries }: { entries: RankingEntry[]
           オープンPR数を取得できませんでした
         </Text>
       ) : (
-        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+        <SimpleGrid cols={1} spacing="sm">
           {entries.map((entry) => (
             <Group key={entry.repo} justify="space-between" wrap="nowrap">
-              <Text size="sm" fw={500}>
+              <Text size="sm" fw={500} truncate>
                 {entry.rank}位 {entry.repo}
               </Text>
               <Text size="sm">{entry.count}件</Text>
