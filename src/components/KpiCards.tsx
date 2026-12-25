@@ -11,6 +11,7 @@ import {
   formatPercent,
   issueCloseStats,
   mergedPrsThisWeek,
+  openPrRepoCount,
   prLeadTimesHours,
   unprocessedDependabotPrs,
 } from '../domain/stats';
@@ -106,6 +107,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openPrTotal !== undefined
             ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="オープンPRがあるリポジトリ数"
+        value={data.openPrsByRepo ? `${openPrRepoCount(data.openPrsByRepo, TARGET_REPOS)}件` : '-'}
+        sub={
+          data.openPrsByRepo
+            ? `集計対象 ${TARGET_REPOS.length}リポジトリ中`
             : '次回更新時に表示されます'
         }
       />
