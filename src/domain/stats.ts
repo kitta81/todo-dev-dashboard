@@ -517,3 +517,18 @@ export function openPrRanking(
     return { ...entry, rank };
   });
 }
+
+/**
+ * オープン中 PR が1件以上あるリポジトリの数を数える。
+ * repos の対象リポジトリだけを数え、同一リポジトリの複数 PR は1件とする。
+ * open でない PR は数えない。
+ */
+export function openPrRepoCount(prs: OpenPrSummary[], repos: readonly string[]): number {
+  const targets = new Set(repos);
+  const withOpenPr = new Set<string>();
+  for (const pr of prs) {
+    if (pr.state !== 'open') continue;
+    if (targets.has(pr.repo)) withOpenPr.add(pr.repo);
+  }
+  return withOpenPr.size;
+}
