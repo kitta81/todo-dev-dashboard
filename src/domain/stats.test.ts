@@ -6,6 +6,7 @@ import {
   ciTrend,
   commitStreak,
   dailyCommitCounts,
+  dependabotRepoCount,
   filterCiRuns,
   formatDays,
   formatDuration,
@@ -603,5 +604,23 @@ describe('openPrRepoCount', () => {
 
   it('対象が無ければ 0 を返す', () => {
     expect(openPrRepoCount([], ['todo-app'])).toBe(0);
+  });
+});
+
+describe('dependabotRepoCount', () => {
+  it('オープン中の Dependabot PR があるリポジトリを重複なく数える', () => {
+    const prs = [
+      openPr({ number: 5, repo: 'firefly-lights' }),
+      openPr({ number: 1, repo: 'firefly-lights' }),
+      openPr({ number: 9, repo: 'todo-app' }),
+      openPr({ number: 10, repo: 'reading-log', state: 'closed' }), // クローズ済みは数えない
+      openPr({ number: 11, repo: 'omikuji', user: { login: 'kitta81' } }), // 人の PR は数えない
+      openPr({ number: 12, repo: 'other-repo' }), // 対象外リポジトリは数えない
+    ];
+    expect(dependabotRepoCount(prs, ['firefly-lights', 'todo-app', 'reading-log'])).toBe(2);
+  });
+
+  it('対象が無ければ 0 を返す', () => {
+    expect(dependabotRepoCount([], ['todo-app'])).toBe(0);
   });
 });

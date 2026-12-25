@@ -4,6 +4,7 @@ import {
   ciAverageDurationSec,
   ciSuccessStats,
   commitStreak,
+  dependabotRepoCount,
   filterCiRuns,
   formatDays,
   formatDuration,
@@ -107,6 +108,17 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openPrTotal !== undefined
             ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="Dependabot PRがあるリポジトリ数"
+        value={
+          data.dependabotOpenPrs ? `${dependabotRepoCount(data.dependabotOpenPrs, TARGET_REPOS)}件` : '-'
+        }
+        sub={
+          data.dependabotOpenPrs
+            ? `集計対象 ${TARGET_REPOS.length}リポジトリ中`
             : '次回更新時に表示されます'
         }
       />
