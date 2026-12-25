@@ -532,3 +532,11 @@ export function openPrRepoCount(prs: OpenPrSummary[], repos: readonly string[]):
   }
   return withOpenPr.size;
 }
+
+/**
+ * オープン中の Dependabot PR が1件以上あるリポジトリの数を数える。
+ * 対象の判定（作成者と state）は unprocessedDependabotPrs と揃える。
+ */
+export function dependabotRepoCount(prs: OpenPrForDependabot[]): number {
+  return unprocessedDependabotPrs(prs).byRepo.length;
+}
