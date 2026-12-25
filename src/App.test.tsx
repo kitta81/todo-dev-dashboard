@@ -297,6 +297,8 @@ describe("App", () => {
     // オープン Issue 総数 KPI（モックの search API total_count は 11）
     expect(screen.getByText("オープン Issue 総数")).toBeInTheDocument();
     expect(screen.getByText("11件")).toBeInTheDocument();
+    // オープンPRがあるリポジトリ数 KPI（モックは todo-app / firefly-lights / bug-shooter / reading-log の4件）
+    expect(screen.getByText("オープンPRがあるリポジトリ数").parentElement).toHaveTextContent("4件");
     // リポジトリ総数 KPI（集計対象リポジトリ数。値の偶然の一致に依存しない）
     expect(screen.getByText("リポジトリ総数").parentElement).toHaveTextContent(
       `${TARGET_REPOS.length}件`,

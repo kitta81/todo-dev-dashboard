@@ -15,6 +15,7 @@ import {
   latestMergedByRepo,
   mergedPrsThisWeek,
   openPrRanking,
+  openPrRepoCount,
   prLeadTimesHours,
   recentMergedPrs,
   unprocessedDependabotPrs,
@@ -585,5 +586,22 @@ describe('openPrRanking', () => {
       { repo: 'bug-shooter', count: 0, rank: 1 },
       { repo: 'todo-app', count: 0, rank: 1 },
     ]);
+  });
+});
+
+describe('openPrRepoCount', () => {
+  it('オープンPRがあるリポジトリを重複なく数える', () => {
+    const prs = [
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'bug-shooter', state: 'open' },
+      { repo: 'reading-log', state: 'closed' }, // open でないものは数えない
+      { repo: 'other-repo', state: 'open' }, // 対象外は数えない
+    ];
+    expect(openPrRepoCount(prs, ['todo-app', 'bug-shooter', 'reading-log'])).toBe(2);
+  });
+
+  it('対象が無ければ 0 を返す', () => {
+    expect(openPrRepoCount([], ['todo-app'])).toBe(0);
   });
 });
