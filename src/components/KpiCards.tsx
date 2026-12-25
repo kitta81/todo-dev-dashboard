@@ -114,7 +114,7 @@ export default function KpiCards({ data }: { data: DashboardData }) {
       <KpiCard
         label="Dependabot PRがあるリポジトリ数"
         value={
-          data.dependabotOpenPrs ? `${dependabotRepoCount(data.dependabotOpenPrs)}件` : '-'
+          data.dependabotOpenPrs ? `${dependabotRepoCount(data.dependabotOpenPrs, TARGET_REPOS)}件` : '-'
         }
         sub={
           data.dependabotOpenPrs

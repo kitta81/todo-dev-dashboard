@@ -615,11 +615,12 @@ describe('dependabotRepoCount', () => {
       openPr({ number: 9, repo: 'todo-app' }),
       openPr({ number: 10, repo: 'reading-log', state: 'closed' }), // クローズ済みは数えない
       openPr({ number: 11, repo: 'omikuji', user: { login: 'kitta81' } }), // 人の PR は数えない
+      openPr({ number: 12, repo: 'other-repo' }), // 対象外リポジトリは数えない
     ];
-    expect(dependabotRepoCount(prs)).toBe(2);
+    expect(dependabotRepoCount(prs, ['firefly-lights', 'todo-app', 'reading-log'])).toBe(2);
   });
 
   it('対象が無ければ 0 を返す', () => {
-    expect(dependabotRepoCount([])).toBe(0);
+    expect(dependabotRepoCount([], ['todo-app'])).toBe(0);
   });
 });
