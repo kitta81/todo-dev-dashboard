@@ -9,6 +9,7 @@ import type {
   GithubWorkflowRun,
   MergedPrSummary,
   MetricsEntry,
+  OpenIssueSummary,
   OpenPrForDependabot,
   OpenPrSummary,
 } from "../domain/types";
@@ -241,56 +242,38 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
   }
 }
 
-/**
- * 対象リポジトリのオープン中 Issue 総数を search API で1回だけ取得する
- * （per_page=1 で total_count だけ使う）。失敗時は undefined を返し、
- * ダッシュボード全体の読み込みを落とさない（カードは「-」表示になる）。
- */
-async function fetchOpenTotal(
-  kind: "pr" | "issue",
-): Promise<number | undefined> {
-  try {
-    const [owner] = REPO.split("/");
-    const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
-    const result = await fetchJson<SearchResult>(
-      `/search/issues?q=type:${kind}+is:open+${repos}&per_page=1`,
-    );
-    return typeof result.total_count === "number"
-      ? result.total_count
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-
-interface OpenPrsResult {
+interface OpenItemsResult<T> {
   total: number;
-  prs: OpenPrSummary[];
+  items: T[];
 }
 
 /**
- * 対象リポジトリのオープン中 PR を search API で1回だけ取得する。
+ * 対象リポジトリのオープン中 PR / Issue を search API で1回だけ取得する。
  * total_count（総数カード）と items（リポジトリ別ランキング）の両方に使い、
  * 追加の呼び出しはしない。items は最大100件のため、総数がそれを超えると
  * ランキングは取得できた範囲の集計になる。失敗時は undefined を返し、
  * ダッシュボード全体の読み込みを落とさない。
  */
-async function fetchOpenPrs(): Promise<OpenPrsResult | undefined> {
+async function fetchOpenItems<T extends OpenPrSummary | OpenIssueSummary>(
+  kind: "pr" | "issue",
+): Promise<OpenItemsResult<T> | undefined> {
   try {
     const [owner] = REPO.split("/");
     const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
     const result = await fetchJson<SearchIssuesResult>(
-      `/search/issues?q=type:pr+is:open+${repos}&per_page=100`,
+      `/search/issues?q=type:${kind}+is:open+${repos}&per_page=100`,
     );
     if (typeof result.total_count !== "number") return undefined;
     const items = Array.isArray(result.items) ? result.items : [];
     return {
       total: result.total_count,
-      prs: items.map((item) => ({
-        repo: item.repository_url.split("/").at(-1) ?? "",
-        state: item.state,
-      })),
+      items: items.map(
+        (item) =>
+          ({
+            repo: item.repository_url.split("/").at(-1) ?? "",
+            state: item.state,
+          }) as T,
+      ),
     };
   } catch {
     return undefined;
@@ -312,7 +295,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     recentCommitDates,
     mergedPrsByRepo,
     openPrs,
-    openIssueTotal,
+    openIssues,
   ] = await Promise.all([
     fetchJson<GithubRepo>(`/repos/${REPO}`),
     fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -334,8 +317,8 @@ async function fetchDashboardData(): Promise<DashboardData> {
     fetchDependabotOpenPrs(),
     fetchRecentCommitDates(),
     fetchMergedPrsByRepo(),
-    fetchOpenPrs(),
-    fetchOpenTotal("issue"),
+    fetchOpenItems<OpenPrSummary>("pr"),
+    fetchOpenItems<OpenIssueSummary>("issue"),
   ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -353,8 +336,9 @@ async function fetchDashboardData(): Promise<DashboardData> {
     recentCommitDates,
     mergedPrsByRepo,
     openPrTotal: openPrs?.total,
-    openIssueTotal,
-    openPrsByRepo: openPrs?.prs,
+    openIssueTotal: openIssues?.total,
+    openPrsByRepo: openPrs?.items,
+    openIssuesByRepo: openIssues?.items,
   };
 }
 

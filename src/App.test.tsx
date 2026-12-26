@@ -336,8 +336,7 @@ describe("App", () => {
     expect(screen.getByText("5位 muse-showcase")).toBeInTheDocument();
     // リポジトリ別オープンIssue数ランキング（reading-log 2件が1位、0件も表示）
     expect(screen.getByText("リポジトリ別オープンIssue数ランキング")).toBeInTheDocument();
-    expect(screen.getByText("1位 reading-log")).toBeInTheDocument();
-    expect(screen.getByText("2件")).toBeInTheDocument();
+    expect(screen.getByText("1位 reading-log").parentElement).toHaveTextContent("2件");
     // 直近7日間のコミット数グラフ
     expect(screen.getByText("直近7日間のコミット数")).toBeInTheDocument();
   });

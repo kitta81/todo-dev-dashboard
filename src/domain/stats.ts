@@ -3,6 +3,7 @@ import type {
   GithubPull,
   GithubWorkflowRun,
   MergedPrSummary,
+  OpenIssueSummary,
   OpenPrForDependabot,
   OpenPrSummary,
 } from './types';
@@ -491,20 +492,23 @@ export interface RepoOpenPrRanking {
   rank: number;
 }
 
+/** リポジトリ別オープンIssue数ランキングの1件（形は PR ランキングと同じ）。 */
+export type RepoOpenIssueRanking = RepoOpenPrRanking;
+
 /**
- * リポジトリ別オープン PR 数のランキングを作る。
+ * リポジトリ別オープン件数のランキングを作る共通処理。
  * repos の全リポジトリを返し（0 件も含む）、件数降順・同件数は名前順に並べる。
- * 対象外リポジトリや open でない PR は数えない。
+ * 対象外リポジトリや open でないものは数えない。
  */
-export function openPrRanking(
-  prs: OpenPrSummary[],
+function openCountRanking(
+  items: { repo: string; state: string }[],
   repos: readonly string[],
 ): RepoOpenPrRanking[] {
   const counts = new Map<string, number>(repos.map((repo) => [repo, 0]));
-  for (const pr of prs) {
-    if (pr.state !== 'open') continue;
-    const current = counts.get(pr.repo);
-    if (current !== undefined) counts.set(pr.repo, current + 1);
+  for (const item of items) {
+    if (item.state !== 'open') continue;
+    const current = counts.get(item.repo);
+    if (current !== undefined) counts.set(item.repo, current + 1);
   }
   const sorted = [...counts.entries()]
     .map(([repo, count]) => ({ repo, count }))
@@ -516,6 +520,22 @@ export function openPrRanking(
     }
     return { ...entry, rank };
   });
+}
+
+/** リポジトリ別オープン PR 数のランキングを作る。 */
+export function openPrRanking(
+  prs: OpenPrSummary[],
+  repos: readonly string[],
+): RepoOpenPrRanking[] {
+  return openCountRanking(prs, repos);
+}
+
+/** リポジトリ別オープン Issue 数のランキングを作る。 */
+export function openIssueRanking(
+  issues: OpenIssueSummary[],
+  repos: readonly string[],
+): RepoOpenIssueRanking[] {
+  return openCountRanking(issues, repos);
 }
 
 /**
