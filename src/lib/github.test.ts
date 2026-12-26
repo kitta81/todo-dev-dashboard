@@ -104,7 +104,38 @@ function fetchReturningDashboard() {
       url.includes("type:issue") &&
       url.includes("is:open")
     ) {
-      return Promise.resolve(okJson({ total_count: 9 }));
+      return Promise.resolve(
+        okJson({
+          total_count: 9,
+          items: [
+            {
+              number: 21,
+              title: "feat: x",
+              html_url: "https://github.com/kitta81/todo-app/issues/21",
+              state: "open",
+              repository_url: "https://api.github.com/repos/kitta81/todo-app",
+              user: { login: "kitta81-muse" },
+            },
+            {
+              number: 22,
+              title: "feat: y",
+              html_url: "https://github.com/kitta81/todo-app/issues/22",
+              state: "open",
+              repository_url: "https://api.github.com/repos/kitta81/todo-app",
+              user: { login: "kitta81-muse" },
+            },
+            {
+              number: 23,
+              title: "feat: z",
+              html_url: "https://github.com/kitta81/reading-log/issues/23",
+              state: "open",
+              repository_url:
+                "https://api.github.com/repos/kitta81/reading-log",
+              user: { login: "kitta81-muse" },
+            },
+          ],
+        }),
+      );
     }
     if (
       url.includes("/search/issues") &&
@@ -373,6 +404,12 @@ describe("loadDashboardData", () => {
     vi.stubGlobal("fetch", fetchReturningDashboard());
     const result = await loadDashboardData();
     expect(result.data.openIssueTotal).toBe(9);
+    // ランキング用にリポジトリ別の内訳も同じ取得で得る
+    expect(result.data.openIssuesByRepo).toEqual([
+      { repo: "todo-app", state: "open" },
+      { repo: "todo-app", state: "open" },
+      { repo: "reading-log", state: "open" },
+    ]);
   });
 
   it("オープン Issue 総数の取得失敗時は undefined になり、全体の表示は継続する", async () => {
@@ -391,6 +428,7 @@ describe("loadDashboardData", () => {
     );
     const result = await loadDashboardData();
     expect(result.data.openIssueTotal).toBeUndefined();
+    expect(result.data.openIssuesByRepo).toBeUndefined();
     // オープン PR 総数の取得は巻き込まれていない
     expect(result.data.openPrTotal).toBe(5);
     expect(result.data.mergedPrTotal).toBe(42);

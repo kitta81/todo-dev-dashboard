@@ -15,6 +15,7 @@ import {
   issueCloseStats,
   latestMergedByRepo,
   mergedPrsThisWeek,
+  openIssueRanking,
   openPrRanking,
   openPrRepoCount,
   prLeadTimesHours,
@@ -584,6 +585,33 @@ describe('openPrRanking', () => {
 
   it('PR が無ければ全リポジトリ 0 件・同順位で返す', () => {
     expect(openPrRanking([], ['todo-app', 'bug-shooter'])).toEqual([
+      { repo: 'bug-shooter', count: 0, rank: 1 },
+      { repo: 'todo-app', count: 0, rank: 1 },
+    ]);
+  });
+});
+
+describe('openIssueRanking', () => {
+  it('全リポジトリを件数降順・同件数は名前順・同順位で返す', () => {
+    const issues = [
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'bug-shooter', state: 'open' },
+      { repo: 'reading-log', state: 'open' },
+      { repo: 'reading-log', state: 'closed' }, // open でないものは数えない
+      { repo: 'other-repo', state: 'open' }, // 対象外は数えない
+    ];
+    expect(openIssueRanking(issues, ['todo-app', 'bug-shooter', 'reading-log', 'omikuji'])).toEqual([
+      { repo: 'todo-app', count: 3, rank: 1 },
+      { repo: 'bug-shooter', count: 1, rank: 2 },
+      { repo: 'reading-log', count: 1, rank: 2 },
+      { repo: 'omikuji', count: 0, rank: 4 },
+    ]);
+  });
+
+  it('Issue が無ければ全リポジトリ 0 件・同順位で返す', () => {
+    expect(openIssueRanking([], ['todo-app', 'bug-shooter'])).toEqual([
       { repo: 'bug-shooter', count: 0, rank: 1 },
       { repo: 'todo-app', count: 0, rank: 1 },
     ]);

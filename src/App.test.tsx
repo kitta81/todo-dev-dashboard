@@ -93,7 +93,24 @@ function stubFetch() {
         url.includes("type:issue") &&
         url.includes("is:open")
       ) {
-        return Promise.resolve(okJson({ total_count: 11 }));
+        const openIssueItem = (repo: string, number: number) => ({
+          number,
+          title: "feat: x",
+          html_url: `https://github.com/kitta81/${repo}/issues/${number}`,
+          state: "open",
+          repository_url: `https://api.github.com/repos/kitta81/${repo}`,
+          user: { login: "kitta81-muse" },
+        });
+        return Promise.resolve(
+          okJson({
+            total_count: 11,
+            items: [
+              openIssueItem("reading-log", 301),
+              openIssueItem("reading-log", 302),
+              openIssueItem("todo-app", 303),
+            ],
+          }),
+        );
       }
       if (
         url.includes("/search/issues") &&
@@ -317,6 +334,9 @@ describe("App", () => {
     expect(screen.getByText("1位 todo-app")).toBeInTheDocument();
     expect(screen.getByText("3件")).toBeInTheDocument();
     expect(screen.getByText("5位 muse-showcase")).toBeInTheDocument();
+    // リポジトリ別オープンIssue数ランキング（reading-log 2件が1位、0件も表示）
+    expect(screen.getByText("リポジトリ別オープンIssue数ランキング")).toBeInTheDocument();
+    expect(screen.getByText("1位 reading-log").parentElement).toHaveTextContent("2件");
     // 直近7日間のコミット数グラフ
     expect(screen.getByText("直近7日間のコミット数")).toBeInTheDocument();
   });

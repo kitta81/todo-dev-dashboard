@@ -123,6 +123,13 @@ export interface OpenPrSummary {
   state: string;
 }
 
+/** search API で取得したオープン中 Issue（リポジトリ別件数の集計に使う）。 */
+export interface OpenIssueSummary {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  state: string;
+}
+
 export interface DashboardData {
   repo: GithubRepo;
   releases: GithubRelease[];
@@ -173,4 +180,10 @@ export interface DashboardData {
    * 取得失敗時と旧キャッシュには無いため optional。
    */
   openPrsByRepo?: OpenPrSummary[];
+  /**
+   * 対象7リポジトリのオープン中 Issue（search API の items、最大100件）。
+   * リポジトリ別オープンIssue数ランキングの集計に使う。
+   * 取得失敗時と旧キャッシュには無いため optional。
+   */
+  openIssuesByRepo?: OpenIssueSummary[];
 }
