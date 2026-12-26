@@ -9,9 +9,7 @@ import type {
   GithubWorkflowRun,
   MergedPrSummary,
   MetricsEntry,
-  OpenIssueSummary,
   OpenPrForDependabot,
-  OpenPrSummary,
 } from "../domain/types";
 import { recentMergedPrs } from "../domain/stats";
 
@@ -242,9 +240,9 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
   }
 }
 
-interface OpenItemsResult<T> {
+interface OpenItemsResult {
   total: number;
-  items: T[];
+  items: { repo: string; state: string }[];
 }
 
 /**
@@ -254,9 +252,9 @@ interface OpenItemsResult<T> {
  * ランキングは取得できた範囲の集計になる。失敗時は undefined を返し、
  * ダッシュボード全体の読み込みを落とさない。
  */
-async function fetchOpenItems<T extends OpenPrSummary | OpenIssueSummary>(
+async function fetchOpenItems(
   kind: "pr" | "issue",
-): Promise<OpenItemsResult<T> | undefined> {
+): Promise<OpenItemsResult | undefined> {
   try {
     const [owner] = REPO.split("/");
     const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
@@ -267,13 +265,10 @@ async function fetchOpenItems<T extends OpenPrSummary | OpenIssueSummary>(
     const items = Array.isArray(result.items) ? result.items : [];
     return {
       total: result.total_count,
-      items: items.map(
-        (item) =>
-          ({
-            repo: item.repository_url.split("/").at(-1) ?? "",
-            state: item.state,
-          }) as T,
-      ),
+      items: items.map((item) => ({
+        repo: item.repository_url.split("/").at(-1) ?? "",
+        state: item.state,
+      })),
     };
   } catch {
     return undefined;
@@ -317,8 +312,8 @@ async function fetchDashboardData(): Promise<DashboardData> {
     fetchDependabotOpenPrs(),
     fetchRecentCommitDates(),
     fetchMergedPrsByRepo(),
-    fetchOpenItems<OpenPrSummary>("pr"),
-    fetchOpenItems<OpenIssueSummary>("issue"),
+    fetchOpenItems("pr"),
+    fetchOpenItems("issue"),
   ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
