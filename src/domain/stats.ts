@@ -500,16 +500,25 @@ export type RepoOpenIssueRanking = RepoOpenPrRanking;
  * repos の全リポジトリを返し（0 件も含む）、件数降順・同件数は名前順に並べる。
  * 対象外リポジトリや open でないものは数えない。
  */
-function openCountRanking(
+/** リポジトリ別オープン件数を数える。対象外リポジトリや open でないものは数えない。 */
+function countOpenByRepo(
   items: { repo: string; state: string }[],
   repos: readonly string[],
-): RepoOpenPrRanking[] {
+): Map<string, number> {
   const counts = new Map<string, number>(repos.map((repo) => [repo, 0]));
   for (const item of items) {
     if (item.state !== 'open') continue;
     const current = counts.get(item.repo);
     if (current !== undefined) counts.set(item.repo, current + 1);
   }
+  return counts;
+}
+
+function openCountRanking(
+  items: { repo: string; state: string }[],
+  repos: readonly string[],
+): RepoOpenPrRanking[] {
+  const counts = countOpenByRepo(items, repos);
   const sorted = [...counts.entries()]
     .map(([repo, count]) => ({ repo, count }))
     .sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo));
@@ -536,6 +545,47 @@ export function openIssueRanking(
   repos: readonly string[],
 ): RepoOpenIssueRanking[] {
   return openCountRanking(issues, repos);
+}
+
+export interface RepoOpenTotalRanking {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  /** オープン中 PR の件数。 */
+  prCount: number;
+  /** オープン中 Issue の件数。 */
+  issueCount: number;
+  /** PR と Issue の合計件数。 */
+  total: number;
+  /** 順位（同合計は同順位、次は件数分飛ばす）。 */
+  rank: number;
+}
+
+/**
+ * リポジトリ別にオープン PR 数とオープン Issue 数の合計ランキングを作る。
+ * repos の全リポジトリを返し（0 件も含む）、合計降順・同合計は名前順に並べる。
+ * 対象外リポジトリや open でないものは数えない。
+ */
+export function openTotalRanking(
+  prs: OpenPrSummary[],
+  issues: OpenIssueSummary[],
+  repos: readonly string[],
+): RepoOpenTotalRanking[] {
+  const prCounts = countOpenByRepo(prs, repos);
+  const issueCounts = countOpenByRepo(issues, repos);
+  const sorted = repos
+    .map((repo) => {
+      const prCount = prCounts.get(repo) ?? 0;
+      const issueCount = issueCounts.get(repo) ?? 0;
+      return { repo, prCount, issueCount, total: prCount + issueCount };
+    })
+    .sort((a, b) => b.total - a.total || a.repo.localeCompare(b.repo));
+  let rank = 1;
+  return sorted.map((entry, index) => {
+    if (index > 0 && entry.total !== sorted[index - 1].total) {
+      rank = index + 1;
+    }
+    return { ...entry, rank };
+  });
 }
 
 /**
