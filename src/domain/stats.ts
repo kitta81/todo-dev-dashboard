@@ -500,16 +500,25 @@ export type RepoOpenIssueRanking = RepoOpenPrRanking;
  * repos の全リポジトリを返し（0 件も含む）、件数降順・同件数は名前順に並べる。
  * 対象外リポジトリや open でないものは数えない。
  */
-function openCountRanking(
+/** リポジトリ別オープン件数を数える。対象外リポジトリや open でないものは数えない。 */
+function countOpenByRepo(
   items: { repo: string; state: string }[],
   repos: readonly string[],
-): RepoOpenPrRanking[] {
+): Map<string, number> {
   const counts = new Map<string, number>(repos.map((repo) => [repo, 0]));
   for (const item of items) {
     if (item.state !== 'open') continue;
     const current = counts.get(item.repo);
     if (current !== undefined) counts.set(item.repo, current + 1);
   }
+  return counts;
+}
+
+function openCountRanking(
+  items: { repo: string; state: string }[],
+  repos: readonly string[],
+): RepoOpenPrRanking[] {
+  const counts = countOpenByRepo(items, repos);
   const sorted = [...counts.entries()]
     .map(([repo, count]) => ({ repo, count }))
     .sort((a, b) => b.count - a.count || a.repo.localeCompare(b.repo));
@@ -561,10 +570,8 @@ export function openTotalRanking(
   issues: OpenIssueSummary[],
   repos: readonly string[],
 ): RepoOpenTotalRanking[] {
-  const prCounts = new Map(openPrRanking(prs, repos).map((entry) => [entry.repo, entry.count]));
-  const issueCounts = new Map(
-    openIssueRanking(issues, repos).map((entry) => [entry.repo, entry.count]),
-  );
+  const prCounts = countOpenByRepo(prs, repos);
+  const issueCounts = countOpenByRepo(issues, repos);
   const sorted = repos
     .map((repo) => {
       const prCount = prCounts.get(repo) ?? 0;
