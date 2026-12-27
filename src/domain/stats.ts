@@ -588,6 +588,33 @@ export function openTotalRanking(
   });
 }
 
+export interface OpenPrAgeStats {
+  /** 平均の母数になったオープン中 PR の件数。 */
+  count: number;
+  /** 作成から現在までの平均経過日数。対象がなければ null。 */
+  averageDays: number | null;
+}
+
+/**
+ * オープン中 PR の平均経過日数を集計する。
+ * open でないもの、created_at が無い・不正・明らかな未来日時のものは母数から外す
+ * （旧キャッシュのデータでも壊れないようにするため）。
+ * クライアントの時計のずれでわずかに未来に見える場合は経過0日として含める。
+ */
+export function openPrAgeStats(prs: OpenPrSummary[], now: number = Date.now()): OpenPrAgeStats {
+  const clockSkewToleranceDays = 1 / 24; // 1時間
+  const daysList = prs
+    .filter((pr) => pr.state === 'open' && typeof pr.created_at === 'string')
+    .map((pr) => (now - Date.parse(pr.created_at as string)) / 86_400_000)
+    .filter((days) => Number.isFinite(days) && days >= -clockSkewToleranceDays)
+    .map((days) => Math.max(0, days));
+  if (daysList.length === 0) return { count: 0, averageDays: null };
+  return {
+    count: daysList.length,
+    averageDays: daysList.reduce((sum, d) => sum + d, 0) / daysList.length,
+  };
+}
+
 /**
  * オープン中 PR が1件以上あるリポジトリの数を数える。
  * repos の対象リポジトリだけを数え、同一リポジトリの複数 PR は1件とする。

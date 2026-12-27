@@ -123,6 +123,7 @@ interface SearchIssuesResult {
     title: string;
     html_url: string;
     state: string;
+    created_at: string;
     repository_url: string;
     user: { login: string } | null;
   }[];
@@ -242,7 +243,7 @@ async function fetchMergedPrsByRepo(): Promise<MergedPrSummary[] | undefined> {
 
 interface OpenItemsResult {
   total: number;
-  items: { repo: string; state: string }[];
+  items: { repo: string; state: string; created_at: string }[];
 }
 
 /**
@@ -268,6 +269,7 @@ async function fetchOpenItems(
       items: items.map((item) => ({
         repo: item.repository_url.split("/").at(-1) ?? "",
         state: item.state,
+        created_at: typeof item.created_at === "string" ? item.created_at : "",
       })),
     };
   } catch {
@@ -333,7 +335,8 @@ async function fetchDashboardData(): Promise<DashboardData> {
     openPrTotal: openPrs?.total,
     openIssueTotal: openIssues?.total,
     openPrsByRepo: openPrs?.items,
-    openIssuesByRepo: openIssues?.items,
+    // Issue 側は created_at を使わないので落として保持する
+    openIssuesByRepo: openIssues?.items.map(({ repo, state }) => ({ repo, state })),
   };
 }
 

@@ -16,6 +16,7 @@ import {
   latestMergedByRepo,
   mergedPrsThisWeek,
   openIssueRanking,
+  openPrAgeStats,
   openPrRanking,
   openPrRepoCount,
   openTotalRanking,
@@ -649,6 +650,41 @@ describe('openTotalRanking', () => {
       { repo: 'bug-shooter', prCount: 0, issueCount: 0, total: 0, rank: 1 },
       { repo: 'todo-app', prCount: 0, issueCount: 0, total: 0, rank: 1 },
     ]);
+  });
+});
+
+describe('openPrAgeStats', () => {
+  const now = Date.parse('2026-12-28T00:00:00Z');
+
+  it('オープン中PRの経過日数の平均と母数を返す', () => {
+    const prs = [
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-26T00:00:00Z' }, // 2日
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-24T00:00:00Z' }, // 4日
+      { repo: 'bug-shooter', state: 'closed', created_at: '2026-12-01T00:00:00Z' }, // 除外
+    ];
+    expect(openPrAgeStats(prs, now)).toEqual({ count: 2, averageDays: 3 });
+  });
+
+  it('created_at が無い・不正・未来日時のものは母数から外す', () => {
+    const prs = [
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'todo-app', state: 'open', created_at: 'not-a-date' },
+      { repo: 'todo-app', state: 'open', created_at: '2027-01-01T00:00:00Z' },
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-27T12:00:00Z' }, // 0.5日
+    ];
+    expect(openPrAgeStats(prs, now)).toEqual({ count: 1, averageDays: 0.5 });
+  });
+
+  it('時計のずれでわずかに未来に見えるPRは経過0日として含める', () => {
+    const prs = [
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-28T00:30:00Z' }, // 30分未来
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-27T00:00:00Z' }, // 1日
+    ];
+    expect(openPrAgeStats(prs, now)).toEqual({ count: 2, averageDays: 0.5 });
+  });
+
+  it('対象が無ければ平均は null を返す', () => {
+    expect(openPrAgeStats([], now)).toEqual({ count: 0, averageDays: null });
   });
 });
 
