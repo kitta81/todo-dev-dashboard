@@ -19,6 +19,7 @@ import {
   latestMergedByRepo,
   openIssueRanking,
   openPrRanking,
+  openTotalRanking,
   recentMergedPrs,
   weeklyAverageLeadTime,
   weeklyMergedPrCounts,
@@ -35,6 +36,7 @@ import MetricsChart from './components/MetricsChart';
 import RepoLatestMergeList from './components/RepoLatestMergeList';
 import RepoOpenPrRanking from './components/RepoOpenPrRanking';
 import RepoOpenIssueRanking from './components/RepoOpenIssueRanking';
+import RepoOpenTotalRanking from './components/RepoOpenTotalRanking';
 
 type State =
   | { kind: 'loading' }
@@ -139,7 +141,7 @@ export default function App() {
               />
               <CiTrendChart trend={ciTrend(filterCiRuns(state.result.data.runs), 40)} />
             </SimpleGrid>
-            <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
               <RepoLatestMergeList
                 entries={
                   state.result.data.mergedPrsByRepo
@@ -158,6 +160,17 @@ export default function App() {
                 entries={
                   state.result.data.openIssuesByRepo
                     ? openIssueRanking(state.result.data.openIssuesByRepo, TARGET_REPOS)
+                    : null
+                }
+              />
+              <RepoOpenTotalRanking
+                entries={
+                  state.result.data.openPrsByRepo && state.result.data.openIssuesByRepo
+                    ? openTotalRanking(
+                        state.result.data.openPrsByRepo,
+                        state.result.data.openIssuesByRepo,
+                        TARGET_REPOS,
+                      )
                     : null
                 }
               />

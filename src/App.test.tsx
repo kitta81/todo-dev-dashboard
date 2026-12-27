@@ -331,12 +331,17 @@ describe("App", () => {
     expect(screen.getAllByText("—")).toHaveLength(6);
     // リポジトリ別オープンPR数ランキング（todo-app 3件が1位、0件も表示）
     expect(screen.getByText("リポジトリ別オープンPR数ランキング")).toBeInTheDocument();
-    expect(screen.getByText("1位 todo-app")).toBeInTheDocument();
+    // 合計ランキングでも todo-app が1位になるため件数で確認する
+    expect(screen.getAllByText("1位 todo-app")).toHaveLength(2);
     expect(screen.getByText("3件")).toBeInTheDocument();
-    expect(screen.getByText("5位 muse-showcase")).toBeInTheDocument();
+    expect(screen.getAllByText("5位 muse-showcase")).toHaveLength(2);
     // リポジトリ別オープンIssue数ランキング（reading-log 2件が1位、0件も表示）
     expect(screen.getByText("リポジトリ別オープンIssue数ランキング")).toBeInTheDocument();
     expect(screen.getByText("1位 reading-log").parentElement).toHaveTextContent("2件");
+    // リポジトリ別オープンPR・Issue合計ランキング（todo-app は PR3+Issue1=4件で1位）
+    expect(screen.getByText("リポジトリ別オープンPR・Issue合計ランキング")).toBeInTheDocument();
+    expect(screen.getByText("4件（PR 3件・Issue 1件）")).toBeInTheDocument();
+    expect(screen.getByText("3件（PR 1件・Issue 2件）")).toBeInTheDocument();
     // 直近7日間のコミット数グラフ
     expect(screen.getByText("直近7日間のコミット数")).toBeInTheDocument();
   });

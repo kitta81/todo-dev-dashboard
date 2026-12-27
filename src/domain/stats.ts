@@ -538,6 +538,49 @@ export function openIssueRanking(
   return openCountRanking(issues, repos);
 }
 
+export interface RepoOpenTotalRanking {
+  /** リポジトリ名（owner なし）。 */
+  repo: string;
+  /** オープン中 PR の件数。 */
+  prCount: number;
+  /** オープン中 Issue の件数。 */
+  issueCount: number;
+  /** PR と Issue の合計件数。 */
+  total: number;
+  /** 順位（同合計は同順位、次は件数分飛ばす）。 */
+  rank: number;
+}
+
+/**
+ * リポジトリ別にオープン PR 数とオープン Issue 数の合計ランキングを作る。
+ * repos の全リポジトリを返し（0 件も含む）、合計降順・同合計は名前順に並べる。
+ * 対象外リポジトリや open でないものは数えない。
+ */
+export function openTotalRanking(
+  prs: OpenPrSummary[],
+  issues: OpenIssueSummary[],
+  repos: readonly string[],
+): RepoOpenTotalRanking[] {
+  const prCounts = new Map(openPrRanking(prs, repos).map((entry) => [entry.repo, entry.count]));
+  const issueCounts = new Map(
+    openIssueRanking(issues, repos).map((entry) => [entry.repo, entry.count]),
+  );
+  const sorted = repos
+    .map((repo) => {
+      const prCount = prCounts.get(repo) ?? 0;
+      const issueCount = issueCounts.get(repo) ?? 0;
+      return { repo, prCount, issueCount, total: prCount + issueCount };
+    })
+    .sort((a, b) => b.total - a.total || a.repo.localeCompare(b.repo));
+  let rank = 1;
+  return sorted.map((entry, index) => {
+    if (index > 0 && entry.total !== sorted[index - 1].total) {
+      rank = index + 1;
+    }
+    return { ...entry, rank };
+  });
+}
+
 /**
  * オープン中 PR が1件以上あるリポジトリの数を数える。
  * repos の対象リポジトリだけを数え、同一リポジトリの複数 PR は1件とする。
