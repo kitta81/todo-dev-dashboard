@@ -116,11 +116,13 @@ export interface MergedPrSummary {
 }
 
 /** ダッシュボードが表示に使う、取得済みデータ一式。 */
-/** search API で取得したオープン中 PR（リポジトリ別件数の集計に使う）。 */
+/** search API で取得したオープン中 PR（リポジトリ別件数・平均経過日数の集計に使う）。 */
 export interface OpenPrSummary {
   /** リポジトリ名（owner なし）。 */
   repo: string;
   state: string;
+  /** 作成日時（ISO 文字列）。旧キャッシュには無い場合があるため optional。 */
+  created_at?: string;
 }
 
 /** search API で取得したオープン中 Issue（リポジトリ別件数の集計に使う）。 */

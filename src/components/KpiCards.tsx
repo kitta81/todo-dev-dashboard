@@ -12,6 +12,7 @@ import {
   formatPercent,
   issueCloseStats,
   mergedPrsThisWeek,
+  openPrAgeStats,
   openPrRepoCount,
   prLeadTimesHours,
   unprocessedDependabotPrs,
@@ -62,6 +63,7 @@ export default function KpiCards({ data }: { data: DashboardData }) {
     ),
   );
   const thisWeek = mergedPrsThisWeek(data.pulls);
+  const openPrAge = data.openPrsByRepo ? openPrAgeStats(data.openPrsByRepo) : null;
   // v3 キャッシュには dependabotOpenPrs が無い場合がある。その場合は
   // 件数を出さず、次回更新時に表示される旨だけ出す。
   const dependabot = data.dependabotOpenPrs
@@ -128,6 +130,17 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openPrsByRepo
             ? `集計対象 ${TARGET_REPOS.length}リポジトリ中`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="オープンPR平均経過日数"
+        value={openPrAge ? formatDays(openPrAge.averageDays) : '-'}
+        sub={
+          openPrAge
+            ? openPrAge.count > 0
+              ? `オープン中 PR ${openPrAge.count} 件の作成からの平均（最大100件から集計）`
+              : '対象データなし'
             : '次回更新時に表示されます'
         }
       />

@@ -151,6 +151,7 @@ function fetchReturningDashboard() {
               title: "feat: x",
               html_url: "https://github.com/kitta81/todo-app/pull/11",
               state: "open",
+              created_at: "2026-12-20T00:00:00Z",
               repository_url: "https://api.github.com/repos/kitta81/todo-app",
               user: { login: "kitta81-muse" },
             },
@@ -159,6 +160,7 @@ function fetchReturningDashboard() {
               title: "feat: y",
               html_url: "https://github.com/kitta81/bug-shooter/pull/12",
               state: "open",
+              created_at: "2026-12-22T00:00:00Z",
               repository_url:
                 "https://api.github.com/repos/kitta81/bug-shooter",
               user: { login: "kitta81-muse" },
@@ -371,8 +373,8 @@ describe("loadDashboardData", () => {
     expect(result.data.openPrTotal).toBe(5);
     // ランキング用にリポジトリ別の内訳も同じ取得で得る
     expect(result.data.openPrsByRepo).toEqual([
-      { repo: "todo-app", state: "open" },
-      { repo: "bug-shooter", state: "open" },
+      { repo: "todo-app", state: "open", created_at: "2026-12-20T00:00:00Z" },
+      { repo: "bug-shooter", state: "open", created_at: "2026-12-22T00:00:00Z" },
     ]);
   });
 

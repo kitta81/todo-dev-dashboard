@@ -122,6 +122,8 @@ function stubFetch() {
           title: "feat: x",
           html_url: `https://github.com/kitta81/${repo}/pull/${number}`,
           state: "open",
+          // 平均経過日数カード用に全件36時間前（1.5日）作成にする
+          created_at: new Date(Date.now() - 36 * 3_600_000).toISOString(),
           repository_url: `https://api.github.com/repos/kitta81/${repo}`,
           user: { login: "kitta81-muse" },
         });
@@ -318,6 +320,9 @@ describe("App", () => {
     expect(screen.getByText("Dependabot PRがあるリポジトリ数").parentElement).toHaveTextContent("1件");
     // オープンPRがあるリポジトリ数 KPI（モックは todo-app / firefly-lights / bug-shooter / reading-log の4件）
     expect(screen.getByText("オープンPRがあるリポジトリ数").parentElement).toHaveTextContent("4件");
+    // オープンPR平均経過日数 KPI（モックは全7件が36時間前作成で平均1.5日）
+    expect(screen.getByText("オープンPR平均経過日数").parentElement).toHaveTextContent("1.5日");
+    expect(screen.getByText(/オープン中 PR 7 件の作成からの平均/)).toBeInTheDocument();
     // リポジトリ総数 KPI（集計対象リポジトリ数。値の偶然の一致に依存しない）
     expect(screen.getByText("リポジトリ総数").parentElement).toHaveTextContent(
       `${TARGET_REPOS.length}件`,
