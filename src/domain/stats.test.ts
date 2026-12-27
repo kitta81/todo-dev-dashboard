@@ -675,6 +675,14 @@ describe('openPrAgeStats', () => {
     expect(openPrAgeStats(prs, now)).toEqual({ count: 1, averageDays: 0.5 });
   });
 
+  it('時計のずれでわずかに未来に見えるPRは経過0日として含める', () => {
+    const prs = [
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-28T00:30:00Z' }, // 30分未来
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-27T00:00:00Z' }, // 1日
+    ];
+    expect(openPrAgeStats(prs, now)).toEqual({ count: 2, averageDays: 0.5 });
+  });
+
   it('対象が無ければ平均は null を返す', () => {
     expect(openPrAgeStats([], now)).toEqual({ count: 0, averageDays: null });
   });
