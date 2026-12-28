@@ -234,6 +234,20 @@ export function unprocessedDependabotPrs(
   };
 }
 
+/**
+ * Dependabot 以外のオープン中 PR 数を、オープン PR 総数から
+ * Dependabot 未処理 PR 数を引いて求める。どちらかのデータが
+ * 取得できていない場合は null（カードは「-」表示）。
+ * 取得タイミングのずれで負になる場合は 0 に丸める。
+ */
+export function nonDependabotOpenPrCount(
+  openPrTotal: number | undefined,
+  dependabotPrs: OpenPrForDependabot[] | undefined,
+): number | null {
+  if (openPrTotal === undefined || dependabotPrs === undefined) return null;
+  return Math.max(0, openPrTotal - unprocessedDependabotPrs(dependabotPrs).total);
+}
+
 export interface RepoLatestMerge {
   /** リポジトリ名（owner なし）。 */
   repo: string;

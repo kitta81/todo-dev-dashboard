@@ -13,6 +13,7 @@ import {
   issueCloseStats,
   mergedPrsLast7Days,
   mergedPrsThisWeek,
+  nonDependabotOpenPrCount,
   openPrAgeStats,
   openPrRepoCount,
   prLeadTimesHours,
@@ -65,6 +66,10 @@ export default function KpiCards({ data }: { data: DashboardData }) {
   );
   const thisWeek = mergedPrsThisWeek(data.pulls);
   const last7Days = mergedPrsLast7Days(data.pulls);
+  const nonDependabotOpenPrs = nonDependabotOpenPrCount(
+    data.openPrTotal,
+    data.dependabotOpenPrs,
+  );
   const openPrAge = data.openPrsByRepo ? openPrAgeStats(data.openPrsByRepo) : null;
   // v3 キャッシュには dependabotOpenPrs が無い場合がある。その場合は
   // 件数を出さず、次回更新時に表示される旨だけ出す。
@@ -117,6 +122,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openPrTotal !== undefined
             ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="Dependabot以外のオープンPR数"
+        value={nonDependabotOpenPrs !== null ? `${nonDependabotOpenPrs}件` : '-'}
+        sub={
+          nonDependabotOpenPrs !== null
+            ? `${TARGET_REPOS.length}リポジトリ合計（オープンPR総数からDependabotを除く）`
             : '次回更新時に表示されます'
         }
       />

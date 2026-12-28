@@ -315,6 +315,8 @@ describe("App", () => {
     // オープン PR 総数 KPI（モックの search API total_count は 7）
     // 他カードと値が重なっても壊れないよう、カード要素の中で確認する
     expect(screen.getByText("オープン PR 総数").parentElement).toHaveTextContent("7件");
+    // Dependabot以外のオープンPR数 KPI（総数7件 − Dependabot 2件 = 5件）
+    expect(screen.getByText("Dependabot以外のオープンPR数").parentElement).toHaveTextContent("5件");
     // オープン Issue 総数 KPI（モックの search API total_count は 11）
     expect(screen.getByText("オープン Issue 総数")).toBeInTheDocument();
     expect(screen.getByText("11件")).toBeInTheDocument();
