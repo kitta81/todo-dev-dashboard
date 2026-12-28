@@ -16,6 +16,7 @@ import {
   latestMergedByRepo,
   mergedPrsLast7Days,
   mergedPrsThisWeek,
+  nonDependabotOpenPrCount,
   openIssueRanking,
   openPrAgeStats,
   openPrRanking,
@@ -534,6 +535,30 @@ describe('unprocessedDependabotPrs', () => {
 
   it('対象が無ければ合計 0 件を返す', () => {
     expect(unprocessedDependabotPrs([])).toEqual({ total: 0, byRepo: [] });
+  });
+});
+
+describe('nonDependabotOpenPrCount', () => {
+  it('オープンPR総数から Dependabot 未処理 PR 数を引く', () => {
+    const prs = [
+      openPr({ number: 5, repo: 'firefly-lights' }),
+      openPr({ number: 1, repo: 'firefly-lights' }),
+      openPr({ number: 10, repo: 'todo-app', state: 'closed' }), // クローズ済みは引かない
+      openPr({ number: 11, repo: 'todo-app', user: { login: 'kitta81' } }), // 人の PR は引かない
+    ];
+    expect(nonDependabotOpenPrCount(7, prs)).toBe(5);
+    expect(nonDependabotOpenPrCount(2, prs)).toBe(0);
+  });
+
+  it('どちらかのデータが無ければ null を返す', () => {
+    expect(nonDependabotOpenPrCount(undefined, [])).toBeNull();
+    expect(nonDependabotOpenPrCount(7, undefined)).toBeNull();
+    expect(nonDependabotOpenPrCount(undefined, undefined)).toBeNull();
+  });
+
+  it('取得タイミングのずれで負になる場合は 0 にする', () => {
+    const prs = [openPr({}), openPr({ number: 2 }), openPr({ number: 3 })];
+    expect(nonDependabotOpenPrCount(2, prs)).toBe(0);
   });
 });
 
