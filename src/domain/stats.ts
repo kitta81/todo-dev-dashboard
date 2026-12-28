@@ -180,11 +180,12 @@ export function mergedPrsLast7Days(
 ): Last7DaysMergedPrs {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   start.setDate(start.getDate() - 6);
+  const startTimestamp = start.getTime();
   const count = pulls.filter((pull) => {
     if (!pull.merged_at) return false;
-    const merged = new Date(pull.merged_at);
-    if (!Number.isFinite(merged.getTime())) return false;
-    return merged >= start;
+    const mergedTime = Date.parse(pull.merged_at);
+    if (!Number.isFinite(mergedTime)) return false;
+    return mergedTime >= startTimestamp;
   }).length;
   return {
     count,
