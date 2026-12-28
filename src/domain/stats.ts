@@ -194,6 +194,40 @@ export function mergedPrsLast7Days(
   };
 }
 
+export interface Last7DaysNewIssues {
+  /** 今日を含む直近7日間に作成された Issue 数。 */
+  count: number;
+  /** 集計開始日（6日前）の 'YYYY-MM-DD'。 */
+  startDate: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+}
+
+/**
+ * 今日を含む直近7日間（6日前の0時以降）に作成された Issue の件数を数える。
+ * 無効な日付は数えない。作成日時は実績のため、クライアント時刻との
+ * わずかなずれで未来に見えても数える（直近7日間のマージ数と同じ扱い）。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function newIssuesLast7Days(
+  createdDates: string[],
+  now: Date = new Date(),
+): Last7DaysNewIssues {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  start.setDate(start.getDate() - 6);
+  const startTimestamp = start.getTime();
+  const count = createdDates.filter((raw) => {
+    const createdTime = Date.parse(raw);
+    if (!Number.isFinite(createdTime)) return false;
+    return createdTime >= startTimestamp;
+  }).length;
+  return {
+    count,
+    startDate: weekKey(start),
+    label: `${start.getMonth() + 1}/${start.getDate()}`,
+  };
+}
+
 /** Dependabot が作成する PR の作成者ログイン名。 */
 export const DEPENDABOT_BOT_LOGIN = 'dependabot[bot]';
 

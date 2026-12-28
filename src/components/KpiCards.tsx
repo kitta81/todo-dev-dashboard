@@ -13,6 +13,7 @@ import {
   issueCloseStats,
   mergedPrsLast7Days,
   mergedPrsThisWeek,
+  newIssuesLast7Days,
   nonDependabotOpenPrCount,
   openPrAgeStats,
   openPrRepoCount,
@@ -66,6 +67,9 @@ export default function KpiCards({ data }: { data: DashboardData }) {
   );
   const thisWeek = mergedPrsThisWeek(data.pulls);
   const last7Days = mergedPrsLast7Days(data.pulls);
+  const newIssues = data.recentIssueCreatedDates
+    ? newIssuesLast7Days(data.recentIssueCreatedDates)
+    : null;
   const nonDependabotOpenPrs = nonDependabotOpenPrCount(
     data.openPrTotal,
     data.dependabotOpenPrs,
@@ -102,6 +106,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         label="直近7日間のマージ数"
         value={`${last7Days.count}件`}
         sub={`${last7Days.label}以降（今日を含む7日間）のマージ済み PR`}
+      />
+      <KpiCard
+        label="直近7日間の新規Issue数"
+        value={newIssues ? `${newIssues.count}件` : '-'}
+        sub={
+          newIssues
+            ? `${newIssues.label}以降（今日を含む7日間）に作成された Issue（${TARGET_REPOS.length}リポジトリ、最大100件から集計）`
+            : '次回更新時に表示されます'
+        }
       />
       <KpiCard
         label="Dependabot 未処理 PR"
