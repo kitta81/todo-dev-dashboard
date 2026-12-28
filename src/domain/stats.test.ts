@@ -16,6 +16,7 @@ import {
   latestMergedByRepo,
   mergedPrsLast7Days,
   mergedPrsThisWeek,
+  newIssuesLast7Days,
   nonDependabotOpenPrCount,
   openIssueRanking,
   openPrAgeStats,
@@ -776,5 +777,30 @@ describe('dependabotRepoCount', () => {
 
   it('対象が無ければ 0 を返す', () => {
     expect(dependabotRepoCount([], ['todo-app'])).toBe(0);
+  });
+});
+
+describe('newIssuesLast7Days', () => {
+  // 2026-12-10 正午を現在とし、今日を含む7日間は 12/4 0時以降。
+  const now = new Date(2026, 11, 10, 12, 0, 0);
+  it('今日を含む直近7日間に作成された Issue だけを数える', () => {
+    const dates = [
+      '2026-12-10T09:00:00', // 今日
+      '2026-12-04T00:00:00', // 6日前0時ちょうど（境界・含む）
+      '2026-12-03T23:59:59', // 境界の直前（含まない）
+      'not-a-date', // 無効な日付
+    ];
+    expect(newIssuesLast7Days(dates, now)).toEqual({
+      count: 2,
+      startDate: '2026-12-04',
+      label: '12/4',
+    });
+  });
+  it('空配列では0件で開始日を返す', () => {
+    expect(newIssuesLast7Days([], now)).toEqual({
+      count: 0,
+      startDate: '2026-12-04',
+      label: '12/4',
+    });
   });
 });
