@@ -11,6 +11,7 @@ import {
   formatLeadTime,
   formatPercent,
   issueCloseStats,
+  mergedPrsLast7Days,
   mergedPrsThisWeek,
   openPrAgeStats,
   openPrRepoCount,
@@ -63,6 +64,7 @@ export default function KpiCards({ data }: { data: DashboardData }) {
     ),
   );
   const thisWeek = mergedPrsThisWeek(data.pulls);
+  const last7Days = mergedPrsLast7Days(data.pulls);
   const openPrAge = data.openPrsByRepo ? openPrAgeStats(data.openPrsByRepo) : null;
   // v3 キャッシュには dependabotOpenPrs が無い場合がある。その場合は
   // 件数を出さず、次回更新時に表示される旨だけ出す。
@@ -90,6 +92,11 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         label="今週のマージ数"
         value={`${thisWeek.count}件`}
         sub={`${thisWeek.label}週のマージ済み PR`}
+      />
+      <KpiCard
+        label="直近7日間のマージ数"
+        value={`${last7Days.count}件`}
+        sub={`${last7Days.label}以降（今日を含む7日間）のマージ済み PR`}
       />
       <KpiCard
         label="Dependabot 未処理 PR"

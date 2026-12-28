@@ -159,6 +159,40 @@ export function mergedPrsThisWeek(
   };
 }
 
+export interface Last7DaysMergedPrs {
+  /** 今日を含む直近7日間にマージされた PR 数。 */
+  count: number;
+  /** 集計開始日（6日前）の 'YYYY-MM-DD'。 */
+  startDate: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+}
+
+/**
+ * 今日を含む直近7日間（6日前の0時以降）にマージされた PR の件数を数える。
+ * 未マージと無効な日付は数えない。merged_at はマージ実績のため、
+ * クライアント時刻とのわずかなずれで未来に見えても数える。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function mergedPrsLast7Days(
+  pulls: GithubPull[],
+  now: Date = new Date(),
+): Last7DaysMergedPrs {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  start.setDate(start.getDate() - 6);
+  const count = pulls.filter((pull) => {
+    if (!pull.merged_at) return false;
+    const merged = new Date(pull.merged_at);
+    if (!Number.isFinite(merged.getTime())) return false;
+    return merged >= start;
+  }).length;
+  return {
+    count,
+    startDate: weekKey(start),
+    label: `${start.getMonth() + 1}/${start.getDate()}`,
+  };
+}
+
 /** Dependabot が作成する PR の作成者ログイン名。 */
 export const DEPENDABOT_BOT_LOGIN = 'dependabot[bot]';
 
