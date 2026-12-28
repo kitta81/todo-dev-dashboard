@@ -188,4 +188,9 @@ export interface DashboardData {
    * 取得失敗時と旧キャッシュには無いため optional。
    */
   openIssuesByRepo?: OpenIssueSummary[];
+  /**
+   * 対象7リポジトリの直近に作成された Issue の作成日時（ISO 文字列、最大100件）。
+   * 直近7日間の新規Issue数の集計に使う。取得失敗時と旧キャッシュには無いため optional。
+   */
+  recentIssueCreatedDates?: string[];
 }

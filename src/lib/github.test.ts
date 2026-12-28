@@ -50,6 +50,17 @@ function fetchReturningDashboard() {
         ]),
       );
     }
+    if (url.includes("/search/issues") && url.includes("created:")) {
+      return Promise.resolve(
+        okJson({
+          total_count: 2,
+          items: [
+            { number: 31, created_at: "2026-12-27T00:00:00Z", repository_url: "https://api.github.com/repos/kitta81/todo-app" },
+            { number: 32, created_at: "2026-12-26T00:00:00Z", repository_url: "https://api.github.com/repos/kitta81/reading-log" },
+          ],
+        }),
+      );
+    }
     if (url.includes("/search/issues") && url.includes("dependabot")) {
       return Promise.resolve(
         okJson({
@@ -543,6 +554,31 @@ describe("loadDashboardData", () => {
     );
     const result = await loadDashboardData();
     expect(result.data.mergedPrsByRepo).toBeUndefined();
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+});
+
+describe("直近の新規Issue作成日時", () => {
+  it("search API から作成日時一覧を取得する", async () => {
+    vi.stubGlobal("fetch", fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.recentIssueCreatedDates).toEqual([
+      "2026-12-27T00:00:00Z",
+      "2026-12-26T00:00:00Z",
+    ]);
+  });
+  it("取得失敗時は undefined になり、全体の表示は継続する", async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.includes("created:")
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.recentIssueCreatedDates).toBeUndefined();
     expect(result.data.mergedPrTotal).toBe(42);
   });
 });

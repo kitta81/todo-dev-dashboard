@@ -46,6 +46,24 @@ function stubFetch() {
           ]),
         );
       }
+      if (url.includes("/search/issues") && url.includes("created:")) {
+        const day = 86_400_000;
+        const item = (number: number, agoMs: number) => ({
+          number,
+          title: "feat: x",
+          html_url: `https://github.com/kitta81/todo-app/issues/${number}`,
+          state: "open",
+          created_at: new Date(Date.now() - agoMs).toISOString(),
+          repository_url: "https://api.github.com/repos/kitta81/todo-app",
+          user: { login: "kitta81-muse" },
+        });
+        return Promise.resolve(
+          okJson({
+            total_count: 3,
+            items: [item(401, day), item(402, 2 * day), item(403, 10 * day)],
+          }),
+        );
+      }
       if (url.includes("/search/issues") && url.includes("dependabot")) {
         return Promise.resolve(
           okJson({
@@ -309,6 +327,8 @@ describe("App", () => {
     expect(screen.getByText("今週のマージ数").parentElement).toHaveTextContent("0件");
     // 直近7日間のマージ数 KPI（モックのマージ日は範囲外のため 0 件）
     expect(screen.getByText("直近7日間のマージ数").parentElement).toHaveTextContent("0件");
+    // 直近7日間の新規Issue数 KPI（モックは1日前・2日前・10日前で2件）
+    expect(screen.getByText("直近7日間の新規Issue数").parentElement).toHaveTextContent("2件");
     // Dependabot 未処理 PR KPI（モックは firefly-lights の 2 件）
     expect(screen.getByText("Dependabot 未処理 PR").parentElement).toHaveTextContent("2件");
     expect(screen.getByText("firefly-lights 2件")).toBeInTheDocument();
