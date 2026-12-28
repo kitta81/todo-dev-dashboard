@@ -14,6 +14,7 @@ import {
   formatPercent,
   issueCloseStats,
   latestMergedByRepo,
+  mergedPrsLast7Days,
   mergedPrsThisWeek,
   openIssueRanking,
   openPrAgeStats,
@@ -223,6 +224,36 @@ describe('mergedPrsThisWeek', () => {
     // merged_at はマージ実績のため、時刻のずれで未来に見えても今週分として数える
     const pulls = [pull({ merged_at: '2026-12-03T12:30:00Z' })];
     expect(mergedPrsThisWeek(pulls, now).count).toBe(1);
+  });
+});
+
+describe('mergedPrsLast7Days', () => {
+  // 2026-12-10 正午を現在とし、今日を含む7日間は 12/4 0時以降。
+  const now = new Date(2026, 11, 10, 12, 0, 0);
+
+  it('今日を含む直近7日間にマージされた PR だけを数える', () => {
+    const pulls = [
+      pull({ merged_at: '2026-12-10T09:00:00' }), // 今日
+      pull({ merged_at: '2026-12-04T00:00:00' }), // 6日前0時ちょうど（境界・含む）
+      pull({ merged_at: '2026-12-03T23:59:59' }), // 境界の直前（含まない）
+      pull({ merged_at: null }), // 未マージ
+      pull({ merged_at: 'not-a-date' }), // 無効な日付
+    ];
+    expect(mergedPrsLast7Days(pulls, now)).toEqual({
+      count: 2,
+      startDate: '2026-12-04',
+      label: '12/4',
+    });
+  });
+
+  it('マージが無ければ 0 件を返す', () => {
+    expect(mergedPrsLast7Days([], now).count).toBe(0);
+  });
+
+  it('クライアント時刻よりわずかに未来のマージ日時も数える', () => {
+    // merged_at はマージ実績のため、時刻のずれで未来に見えても数える
+    const pulls = [pull({ merged_at: '2026-12-10T12:30:00' })];
+    expect(mergedPrsLast7Days(pulls, now).count).toBe(1);
   });
 });
 

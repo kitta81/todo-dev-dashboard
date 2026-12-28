@@ -307,6 +307,8 @@ describe("App", () => {
     expect(screen.getByText("連続コミット日数")).toBeInTheDocument();
     // 今週のマージ数 KPI（モックのマージ日は先週のため 0 件）
     expect(screen.getByText("今週のマージ数").parentElement).toHaveTextContent("0件");
+    // 直近7日間のマージ数 KPI（モックのマージ日は範囲外のため 0 件）
+    expect(screen.getByText("直近7日間のマージ数").parentElement).toHaveTextContent("0件");
     // Dependabot 未処理 PR KPI（モックは firefly-lights の 2 件）
     expect(screen.getByText("Dependabot 未処理 PR").parentElement).toHaveTextContent("2件");
     expect(screen.getByText("firefly-lights 2件")).toBeInTheDocument();
