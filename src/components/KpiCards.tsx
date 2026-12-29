@@ -10,11 +10,14 @@ import {
   formatDuration,
   formatLeadTime,
   formatPercent,
+  averageOpenPrsPerRepo,
   issueCloseStats,
   mergedPrsLast7Days,
   mergedPrsThisWeek,
   newIssuesLast7Days,
+  newPrsLast7Days,
   nonDependabotOpenPrCount,
+  openIssueAgeStats,
   openPrAgeStats,
   openPrRepoCount,
   prLeadTimesHours,
@@ -70,11 +73,21 @@ export default function KpiCards({ data }: { data: DashboardData }) {
   const newIssues = data.recentIssueCreatedDates
     ? newIssuesLast7Days(data.recentIssueCreatedDates)
     : null;
+  const newPrs = data.recentPrCreatedDates
+    ? newPrsLast7Days(data.recentPrCreatedDates)
+    : null;
+  const avgOpenPrsPerRepo = averageOpenPrsPerRepo(
+    data.openPrTotal,
+    TARGET_REPOS.length,
+  );
   const nonDependabotOpenPrs = nonDependabotOpenPrCount(
     data.openPrTotal,
     data.dependabotOpenPrs,
   );
   const openPrAge = data.openPrsByRepo ? openPrAgeStats(data.openPrsByRepo) : null;
+  const openIssueAge = data.openIssuesByRepo
+    ? openIssueAgeStats(data.openIssuesByRepo)
+    : null;
   // v3 キャッシュには dependabotOpenPrs が無い場合がある。その場合は
   // 件数を出さず、次回更新時に表示される旨だけ出す。
   const dependabot = data.dependabotOpenPrs
@@ -117,6 +130,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         }
       />
       <KpiCard
+        label="直近7日間の新規PR数"
+        value={newPrs ? `${newPrs.count}件` : '-'}
+        sub={
+          newPrs
+            ? `${newPrs.label}以降（今日を含む7日間）に作成された PR（${TARGET_REPOS.length}リポジトリ、最大100件から集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
         label="Dependabot 未処理 PR"
         value={dependabot ? `${dependabot.total}件` : '-'}
         sub={
@@ -135,6 +157,15 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openPrTotal !== undefined
             ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="リポジトリあたり平均オープンPR数"
+        value={avgOpenPrsPerRepo !== null ? `${avgOpenPrsPerRepo.toFixed(1)}件` : '-'}
+        sub={
+          avgOpenPrsPerRepo !== null
+            ? `オープンPR総数 ${data.openPrTotal}件 ÷ 集計対象 ${TARGET_REPOS.length}リポジトリ`
             : '次回更新時に表示されます'
         }
       />
@@ -184,6 +215,17 @@ export default function KpiCards({ data }: { data: DashboardData }) {
         sub={
           data.openIssueTotal !== undefined
             ? `${TARGET_REPOS.length}リポジトリ合計（search API 集計）`
+            : '次回更新時に表示されます'
+        }
+      />
+      <KpiCard
+        label="オープンIssue平均経過日数"
+        value={openIssueAge ? formatDays(openIssueAge.averageDays) : '-'}
+        sub={
+          openIssueAge
+            ? openIssueAge.count > 0
+              ? `オープン中 Issue ${openIssueAge.count} 件の作成からの平均（最大100件から集計）`
+              : '対象データなし'
             : '次回更新時に表示されます'
         }
       />

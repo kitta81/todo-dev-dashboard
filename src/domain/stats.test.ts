@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  averageOpenPrsPerRepo,
   averagePrLeadTimeHours,
   ciAverageDurationSec,
   ciSuccessStats,
@@ -17,7 +18,9 @@ import {
   mergedPrsLast7Days,
   mergedPrsThisWeek,
   newIssuesLast7Days,
+  newPrsLast7Days,
   nonDependabotOpenPrCount,
+  openIssueAgeStats,
   openIssueRanking,
   openPrAgeStats,
   openPrRanking,
@@ -802,5 +805,61 @@ describe('newIssuesLast7Days', () => {
       startDate: '2026-12-04',
       label: '12/4',
     });
+  });
+});
+
+describe('newPrsLast7Days', () => {
+  const now = new Date(2026, 11, 10, 12, 0, 0);
+  it('今日を含む直近7日間に作成された PR だけを数える', () => {
+    const dates = [
+      '2026-12-10T09:00:00',
+      '2026-12-04T00:00:00',
+      '2026-12-03T23:59:59',
+      'not-a-date',
+    ];
+    expect(newPrsLast7Days(dates, now)).toEqual({
+      count: 2,
+      startDate: '2026-12-04',
+      label: '12/4',
+    });
+  });
+  it('空配列では0件で開始日を返す', () => {
+    expect(newPrsLast7Days([], now)).toEqual({
+      count: 0,
+      startDate: '2026-12-04',
+      label: '12/4',
+    });
+  });
+});
+
+describe('averageOpenPrsPerRepo', () => {
+  it('オープンPR総数をリポジトリ数で割る', () => {
+    expect(averageOpenPrsPerRepo(7, 7)).toBe(1);
+    expect(averageOpenPrsPerRepo(10, 4)).toBe(2.5);
+    expect(averageOpenPrsPerRepo(0, 7)).toBe(0);
+  });
+  it('総数が無い・リポジトリ数が0以下なら null を返す', () => {
+    expect(averageOpenPrsPerRepo(undefined, 7)).toBeNull();
+    expect(averageOpenPrsPerRepo(7, 0)).toBeNull();
+  });
+});
+
+describe('openIssueAgeStats', () => {
+  const now = Date.parse('2026-12-28T00:00:00Z');
+  it('オープン中Issueの経過日数の平均と母数を返す', () => {
+    const issues = [
+      { repo: 'todo-app', state: 'open', created_at: '2026-12-25T00:00:00Z' }, // 3日
+      { repo: 'reading-log', state: 'open', created_at: '2026-12-23T00:00:00Z' }, // 5日
+      { repo: 'bug-shooter', state: 'closed', created_at: '2026-12-01T00:00:00Z' }, // 除外
+    ];
+    expect(openIssueAgeStats(issues, now)).toEqual({ count: 2, averageDays: 4 });
+  });
+  it('created_at が無い・不正・未来日時のものは母数から外す', () => {
+    const issues = [
+      { repo: 'todo-app', state: 'open' },
+      { repo: 'todo-app', state: 'open', created_at: 'not-a-date' },
+      { repo: 'todo-app', state: 'open', created_at: '2027-01-01T00:00:00Z' },
+    ];
+    expect(openIssueAgeStats(issues, now)).toEqual({ count: 0, averageDays: null });
   });
 });

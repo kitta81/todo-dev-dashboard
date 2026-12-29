@@ -125,11 +125,13 @@ export interface OpenPrSummary {
   created_at?: string;
 }
 
-/** search API で取得したオープン中 Issue（リポジトリ別件数の集計に使う）。 */
+/** search API で取得したオープン中 Issue（リポジトリ別件数・平均経過日数の集計に使う）。 */
 export interface OpenIssueSummary {
   /** リポジトリ名（owner なし）。 */
   repo: string;
   state: string;
+  /** 作成日時（ISO 文字列）。旧キャッシュには無い場合があるため optional。 */
+  created_at?: string;
 }
 
 export interface DashboardData {
@@ -193,4 +195,9 @@ export interface DashboardData {
    * 直近7日間の新規Issue数の集計に使う。取得失敗時と旧キャッシュには無いため optional。
    */
   recentIssueCreatedDates?: string[];
+  /**
+   * 対象7リポジトリの直近に作成された PR の作成日時（ISO 文字列、最大100件）。
+   * 直近7日間の新規PR数の集計に使う。取得失敗時と旧キャッシュには無いため optional。
+   */
+  recentPrCreatedDates?: string[];
 }

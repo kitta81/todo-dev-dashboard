@@ -209,9 +209,9 @@ export interface Last7DaysNewIssues {
  * わずかなずれで未来に見えても数える（直近7日間のマージ数と同じ扱い）。
  * now はテストしやすいよう引数で受ける。
  */
-export function newIssuesLast7Days(
+function createdLast7Days(
   createdDates: string[],
-  now: Date = new Date(),
+  now: Date,
 ): Last7DaysNewIssues {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   start.setDate(start.getDate() - 6);
@@ -226,6 +226,48 @@ export function newIssuesLast7Days(
     startDate: weekKey(start),
     label: `${start.getMonth() + 1}/${start.getDate()}`,
   };
+}
+
+export function newIssuesLast7Days(
+  createdDates: string[],
+  now: Date = new Date(),
+): Last7DaysNewIssues {
+  return createdLast7Days(createdDates, now);
+}
+
+export interface Last7DaysNewPrs {
+  /** 今日を含む直近7日間に作成された PR 数。 */
+  count: number;
+  /** 集計開始日（6日前）の 'YYYY-MM-DD'。 */
+  startDate: string;
+  /** 表示用ラベル 'M/D'。 */
+  label: string;
+}
+
+/**
+ * 今日を含む直近7日間（6日前の0時以降）に作成された PR の件数を数える。
+ * 無効な日付は数えない。作成日時は実績のため、クライアント時刻との
+ * わずかなずれで未来に見えても数える（直近7日間の新規Issue数と同じ扱い）。
+ * now はテストしやすいよう引数で受ける。
+ */
+export function newPrsLast7Days(
+  createdDates: string[],
+  now: Date = new Date(),
+): Last7DaysNewPrs {
+  return createdLast7Days(createdDates, now);
+}
+
+/**
+ * リポジトリあたり平均オープン PR 数を、オープン PR 総数を
+ * 集計対象リポジトリ数で割って求める。総数が取得できていない場合や
+ * リポジトリ数が 0 以下の場合は null（カードは「-」表示）。
+ */
+export function averageOpenPrsPerRepo(
+  openPrTotal: number | undefined,
+  repoCount: number,
+): number | null {
+  if (openPrTotal === undefined || repoCount <= 0) return null;
+  return openPrTotal / repoCount;
 }
 
 /** Dependabot が作成する PR の作成者ログイン名。 */
@@ -684,11 +726,14 @@ export interface OpenPrAgeStats {
  * （旧キャッシュのデータでも壊れないようにするため）。
  * クライアントの時計のずれでわずかに未来に見える場合は経過0日として含める。
  */
-export function openPrAgeStats(prs: OpenPrSummary[], now: number = Date.now()): OpenPrAgeStats {
+function openAgeStats(
+  items: { state: string; created_at?: string }[],
+  now: number,
+): OpenPrAgeStats {
   const clockSkewToleranceDays = 1 / 24; // 1時間
-  const daysList = prs
-    .filter((pr) => pr.state === 'open' && typeof pr.created_at === 'string')
-    .map((pr) => (now - Date.parse(pr.created_at as string)) / 86_400_000)
+  const daysList = items
+    .filter((item) => item.state === 'open' && typeof item.created_at === 'string')
+    .map((item) => (now - Date.parse(item.created_at as string)) / 86_400_000)
     .filter((days) => Number.isFinite(days) && days >= -clockSkewToleranceDays)
     .map((days) => Math.max(0, days));
   if (daysList.length === 0) return { count: 0, averageDays: null };
@@ -696,6 +741,27 @@ export function openPrAgeStats(prs: OpenPrSummary[], now: number = Date.now()): 
     count: daysList.length,
     averageDays: daysList.reduce((sum, d) => sum + d, 0) / daysList.length,
   };
+}
+
+export function openPrAgeStats(prs: OpenPrSummary[], now: number = Date.now()): OpenPrAgeStats {
+  return openAgeStats(prs, now);
+}
+
+/** オープン中 Issue の平均経過日数の集計結果（形は PR 側と同じ）。 */
+export type OpenIssueAgeStats = OpenPrAgeStats;
+
+/**
+ * オープン中 Issue の平均経過日数を集計する。
+ * open でないもの、created_at が無い・不正・明らかな未来日時のものは母数から外す
+ * （旧キャッシュのデータでも壊れないようにするため）。
+ * クライアントの時計のずれでわずかに未来に見える場合は経過0日として含める
+ * （オープン中 PR の平均経過日数と同じ扱い）。
+ */
+export function openIssueAgeStats(
+  issues: OpenIssueSummary[],
+  now: number = Date.now(),
+): OpenIssueAgeStats {
+  return openAgeStats(issues, now);
 }
 
 /**
