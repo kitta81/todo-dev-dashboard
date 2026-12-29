@@ -51,6 +51,16 @@ function fetchReturningDashboard() {
       );
     }
     if (url.includes("/search/issues") && url.includes("created:")) {
+      if (url.includes("type:pr")) {
+        return Promise.resolve(
+          okJson({
+            total_count: 1,
+            items: [
+              { number: 41, created_at: "2026-12-28T00:00:00Z", repository_url: "https://api.github.com/repos/kitta81/todo-app" },
+            ],
+          }),
+        );
+      }
       return Promise.resolve(
         okJson({
           total_count: 2,
@@ -121,6 +131,7 @@ function fetchReturningDashboard() {
           items: [
             {
               number: 21,
+              created_at: "2026-12-20T00:00:00Z",
               title: "feat: x",
               html_url: "https://github.com/kitta81/todo-app/issues/21",
               state: "open",
@@ -129,6 +140,7 @@ function fetchReturningDashboard() {
             },
             {
               number: 22,
+              created_at: "2026-12-21T00:00:00Z",
               title: "feat: y",
               html_url: "https://github.com/kitta81/todo-app/issues/22",
               state: "open",
@@ -137,6 +149,7 @@ function fetchReturningDashboard() {
             },
             {
               number: 23,
+              created_at: "2026-12-22T00:00:00Z",
               title: "feat: z",
               html_url: "https://github.com/kitta81/reading-log/issues/23",
               state: "open",
@@ -419,9 +432,9 @@ describe("loadDashboardData", () => {
     expect(result.data.openIssueTotal).toBe(9);
     // ランキング用にリポジトリ別の内訳も同じ取得で得る
     expect(result.data.openIssuesByRepo).toEqual([
-      { repo: "todo-app", state: "open" },
-      { repo: "todo-app", state: "open" },
-      { repo: "reading-log", state: "open" },
+      { repo: "todo-app", state: "open", created_at: "2026-12-20T00:00:00Z" },
+      { repo: "todo-app", state: "open", created_at: "2026-12-21T00:00:00Z" },
+      { repo: "reading-log", state: "open", created_at: "2026-12-22T00:00:00Z" },
     ]);
   });
 
@@ -579,6 +592,31 @@ describe("直近の新規Issue作成日時", () => {
     );
     const result = await loadDashboardData();
     expect(result.data.recentIssueCreatedDates).toBeUndefined();
+    expect(result.data.mergedPrTotal).toBe(42);
+  });
+});
+
+describe("直近の新規PR作成日時", () => {
+  it("search API から作成日時一覧を取得する", async () => {
+    vi.stubGlobal("fetch", fetchReturningDashboard());
+    const result = await loadDashboardData();
+    expect(result.data.recentPrCreatedDates).toEqual(["2026-12-28T00:00:00Z"]);
+    // Issue 側の取得は巻き込まれていない
+    expect(result.data.recentIssueCreatedDates).toHaveLength(2);
+  });
+  it("取得失敗時は undefined になり、全体の表示は継続する", async () => {
+    const base = fetchReturningDashboard();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        url.includes("type:pr") && url.includes("created:")
+          ? Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({}) })
+          : base(url),
+      ),
+    );
+    const result = await loadDashboardData();
+    expect(result.data.recentPrCreatedDates).toBeUndefined();
+    expect(result.data.recentIssueCreatedDates).toHaveLength(2);
     expect(result.data.mergedPrTotal).toBe(42);
   });
 });

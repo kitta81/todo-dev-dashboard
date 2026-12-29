@@ -278,18 +278,20 @@ async function fetchOpenItems(
 }
 
 /**
- * 対象リポジトリの直近に作成された Issue の作成日時を search API で1回だけ取得する。
+ * 対象リポジトリの直近に作成された Issue / PR の作成日時を search API で1回だけ取得する。
  * 日付の絞り込みはタイムゾーンのずれを吸収するため8日前からとし、
- * 直近7日間の切り取りは集計側（newIssuesLast7Days）で行う。最大100件。
+ * 直近7日間の切り取りは集計側（newIssuesLast7Days / newPrsLast7Days）で行う。最大100件。
  * 失敗時は undefined を返し、ダッシュボード全体の読み込みを落とさない。
  */
-async function fetchRecentIssueCreatedDates(): Promise<string[] | undefined> {
+async function fetchRecentCreatedDates(
+  kind: "issue" | "pr",
+): Promise<string[] | undefined> {
   try {
     const [owner] = REPO.split("/");
     const repos = TARGET_REPOS.map((repo) => `repo:${owner}/${repo}`).join("+");
     const since = new Date(Date.now() - 8 * 86_400_000).toISOString().slice(0, 10);
     const result = await fetchJson<SearchIssuesResult>(
-      `/search/issues?q=type:issue+created:%3E%3D${since}+${repos}&sort=created&order=desc&per_page=100`,
+      `/search/issues?q=type:${kind}+created:%3E%3D${since}+${repos}&sort=created&order=desc&per_page=100`,
     );
     const items = Array.isArray(result.items) ? result.items : [];
     return items
@@ -317,6 +319,7 @@ async function fetchDashboardData(): Promise<DashboardData> {
     openPrs,
     openIssues,
     recentIssueCreatedDates,
+    recentPrCreatedDates,
   ] = await Promise.all([
     fetchJson<GithubRepo>(`/repos/${REPO}`),
     fetchJson<GithubRelease[]>(`/repos/${REPO}/releases?per_page=100`),
@@ -340,7 +343,8 @@ async function fetchDashboardData(): Promise<DashboardData> {
     fetchMergedPrsByRepo(),
     fetchOpenItems("pr"),
     fetchOpenItems("issue"),
-    fetchRecentIssueCreatedDates(),
+    fetchRecentCreatedDates("issue"),
+    fetchRecentCreatedDates("pr"),
   ]);
   const prDetails = await fetchPrDetails(pulls);
   return {
@@ -360,9 +364,9 @@ async function fetchDashboardData(): Promise<DashboardData> {
     openPrTotal: openPrs?.total,
     openIssueTotal: openIssues?.total,
     openPrsByRepo: openPrs?.items,
-    // Issue 側は created_at を使わないので落として保持する
-    openIssuesByRepo: openIssues?.items.map(({ repo, state }) => ({ repo, state })),
+    openIssuesByRepo: openIssues?.items,
     recentIssueCreatedDates,
+    recentPrCreatedDates,
   };
 }
 

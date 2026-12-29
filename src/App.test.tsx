@@ -116,6 +116,8 @@ function stubFetch() {
           title: "feat: x",
           html_url: `https://github.com/kitta81/${repo}/issues/${number}`,
           state: "open",
+          // 平均経過日数カード用に全件72時間前（3日）作成にする
+          created_at: new Date(Date.now() - 72 * 3_600_000).toISOString(),
           repository_url: `https://api.github.com/repos/kitta81/${repo}`,
           user: { login: "kitta81-muse" },
         });
@@ -329,6 +331,13 @@ describe("App", () => {
     expect(screen.getByText("直近7日間のマージ数").parentElement).toHaveTextContent("0件");
     // 直近7日間の新規Issue数 KPI（モックは1日前・2日前・10日前で2件）
     expect(screen.getByText("直近7日間の新規Issue数").parentElement).toHaveTextContent("2件");
+    // 直近7日間の新規PR数 KPI（created: のモックは Issue と共通で2件）
+    expect(screen.getByText("直近7日間の新規PR数").parentElement).toHaveTextContent("2件");
+    // リポジトリあたり平均オープンPR数 KPI（総数7件 ÷ 7リポジトリ = 1.0件）
+    expect(screen.getByText("リポジトリあたり平均オープンPR数").parentElement).toHaveTextContent("1.0件");
+    // オープンIssue平均経過日数 KPI（モックは全3件が72時間前作成で平均3日）
+    expect(screen.getByText("オープンIssue平均経過日数").parentElement).toHaveTextContent("3日");
+    expect(screen.getByText(/オープン中 Issue 3 件の作成からの平均/)).toBeInTheDocument();
     // Dependabot 未処理 PR KPI（モックは firefly-lights の 2 件）
     expect(screen.getByText("Dependabot 未処理 PR").parentElement).toHaveTextContent("2件");
     expect(screen.getByText("firefly-lights 2件")).toBeInTheDocument();
