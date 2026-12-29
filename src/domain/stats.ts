@@ -747,12 +747,8 @@ export function openPrAgeStats(prs: OpenPrSummary[], now: number = Date.now()): 
   return openAgeStats(prs, now);
 }
 
-export interface OpenIssueAgeStats {
-  /** 平均の母数になったオープン中 Issue の件数。 */
-  count: number;
-  /** 作成から現在までの平均経過日数。対象がなければ null。 */
-  averageDays: number | null;
-}
+/** オープン中 Issue の平均経過日数の集計結果（形は PR 側と同じ）。 */
+export type OpenIssueAgeStats = OpenPrAgeStats;
 
 /**
  * オープン中 Issue の平均経過日数を集計する。
